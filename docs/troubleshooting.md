@@ -42,7 +42,7 @@ btch cuts the tweet text in `title`. FxTwitter is the primary source and returns
 2. Confirm `X-Telegram-Bot-Api-Secret-Token` matches `TELEGRAM_WEBHOOK_SECRET`.
 3. Watch live logs with `pnpm exec wrangler tail`.
 
-The secret check in `src/index.ts` only runs when `TELEGRAM_WEBHOOK_SECRET` is set. If it is missing in production, every POST is accepted.
+The webhook fails closed: if `TELEGRAM_WEBHOOK_SECRET` is missing in production, every POST to `/telegram` is rejected with `403`, and a mismatched `X-Telegram-Bot-Api-Secret-Token` header is rejected with `401`. Before deploying, confirm the secret is set (`wrangler secret put TELEGRAM_WEBHOOK_SECRET`) and that the webhook was registered with the same value as `secret_token`.
 
 ## A new callback does nothing for guests
 

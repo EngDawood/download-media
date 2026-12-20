@@ -21,6 +21,15 @@ describe('Download Media Bot', () => {
 	});
 
 	describe('request for /telegram (unauthorized)', () => {
+		it('returns 403 if the webhook secret is not configured', async () => {
+			const request = new Request('http://example.com/telegram', {
+				method: 'POST',
+				body: JSON.stringify({}),
+			});
+			const response = await worker.fetch(request, { ...env, TELEGRAM_WEBHOOK_SECRET: undefined }, createExecutionContext());
+			expect(response.status).toBe(403);
+		});
+
 		it('returns 401 if secret is missing', async () => {
 			const request = new Request('http://example.com/telegram', {
 				method: 'POST',
