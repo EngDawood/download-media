@@ -9,6 +9,7 @@ export default {
 		const url = new URL(request.url);
 		const target = new URL(url.pathname + url.search, UPSTREAM);
 		const headers = new Headers(request.headers);
+		headers.delete('host');
 		headers.set('X-Forwarded-Host', url.host);
 		const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
 		// redirect: 'manual' hands upstream redirects to the client unchanged; the body streams both ways,
