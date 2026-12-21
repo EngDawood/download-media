@@ -19,6 +19,7 @@ Use the terms in `GLOSSARY.md`. Decisions live in `docs/adr/`.
 * State lives in D1. The `DOWNLOAD_CACHE` KV binding is commented out in `wrangler.jsonc`.
 * Run `pnpm cf-typegen` after changing `wrangler.jsonc`. `TELEGRAM_WEBHOOK_SECRET` must be added to `worker-configuration.d.ts` by hand.
 * One Worker (`download-media`, dawood Cloudflare account) serves the bot, the site, the API and MCP, with one D1 database. The Telegram webhook is registered on `download-media.dawod.workers.dev/telegram`.
+* `dl.engdawood.com` stays on the engdawood account, where the zone is: `proxy/` is a small Worker there (`pnpm deploy:proxy`) that forwards every request to the dawood Worker. Put no logic in it.
 * Keep `workers_dev: true` in `wrangler.jsonc`; the webhook host depends on it. `setWebhook` is a direct Telegram API call: `/setup` only registers bot commands.
 * MediaFire files flagged by VirusTotal sit behind a "Download Anyway" advisory. Do not automate past it.
 

@@ -3,6 +3,7 @@
 	// the site, the public API and the MCP endpoint.
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "download-media",
+	"account_id": "a89902ed0a23f39985a83e32e1eb5627",
 	"main": "src/index.ts",
 	"build": {
 		"command": "node scripts/gen-deploy-id.cjs"
@@ -40,7 +41,7 @@
 	"d1_databases": [
 		{
 			"binding": "download_media_bot_db",
-			"database_name": "download-media-bot-db",
+			"database_name": "download_media_bot_db",
 			"database_id": "7cf1fdba-28e9-4a78-9a21-cc67a293d739"
 		}
 	],
