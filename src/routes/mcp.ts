@@ -43,7 +43,9 @@ const SUPPORTED_PLATFORMS = [
 	'SoundCloud',
 	'Spotify',
 	'Pinterest',
+	'Douyin',
 	'GitHub',
+	'Google Drive',
 	'MediaFire',
 	'CapCut',
 	'SnackVideo',
@@ -53,8 +55,10 @@ const SUPPORTED_PLATFORMS = [
 ];
 
 const INSTRUCTIONS =
-	'Downloads media (video, photo, audio) from social platforms. Call download_media with a post URL ' +
-	'to get direct, downloadable file links — the tool returns links, not file bytes, so fetch the ' +
+	'Downloads media and files from a URL: video, photo and audio from social platforms, plus files and ' +
+	'documents from file hosts (Google Drive, MediaFire, SharePoint / OneDrive), papers by DOI (Sci-Hub) and ' +
+	'books (Internet Archive). When the user asks to download any link, call download_media with it before ' +
+	'saying it cannot be done; an unlisted site still goes through a generic fallback. It returns direct, downloadable file links — the tool returns links, not file bytes, so fetch the ' +
 	'returned URLs yourself. Links are often signed and short-lived: download promptly rather than storing them.';
 
 const TOOLS = [
@@ -62,7 +66,9 @@ const TOOLS = [
 		name: 'download_media',
 		title: 'Download media',
 		description:
-			'Resolve a social media post URL into direct, downloadable media links (video, photo and/or audio). ' +
+			'Resolve a URL into direct, downloadable links: video, photo and/or audio from a social post, or the file ' +
+			'behind a file-host share link, a paper DOI or an archive.org book. Try any URL the user wants downloaded, ' +
+			'not only social media; see list_supported_platforms for the dedicated extractors. ' +
 			'Returns every item in the post — galleries and albums yield multiple items, so iterate the whole list. ' +
 			'Returns links only; fetch them yourself to get the bytes. Long-form posts (X Articles and threads) also ' +
 			'return "fullText": the complete body as Markdown. Read that field — do not follow any telegra.ph link ' +
@@ -74,7 +80,7 @@ const TOOLS = [
 			properties: {
 				url: {
 					type: 'string',
-					description: 'URL of the post. A bare host ("tiktok.com/@u/video/1") is accepted and normalized.',
+					description: 'URL of the post or file. A bare host ("tiktok.com/@u/video/1") is accepted and normalized.',
 				},
 				mode: {
 					type: 'string',
