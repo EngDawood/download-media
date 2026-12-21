@@ -1,0 +1,18 @@
+{
+	// engdawood account. Keeps the old Worker name so dl.engdawood.com stays bound on deploy.
+	// Deploy with: pnpm deploy:proxy (wrangler deploy -c proxy/wrangler.jsonc)
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "download-media-bot",
+	"account_id": "c53938b50ea00b247dcd72dd2e9eada3",
+	"main": "index.ts",
+	"compatibility_date": "2026-02-10",
+	"observability": { "enabled": true },
+	// Keeps download-media-bot.engdawood.workers.dev answering for older clients.
+	"workers_dev": true,
+	"routes": [
+		{
+			"pattern": "dl.engdawood.com",
+			"custom_domain": true
+		}
+	]
+}

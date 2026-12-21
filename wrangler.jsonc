@@ -1,6 +1,9 @@
 {
+	// One Worker on the dawood Cloudflare account serves everything: the Telegram bot,
+	// the site, the public API and the MCP endpoint.
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "download-media-bot",
+	"name": "download-media",
+	"account_id": "a89902ed0a23f39985a83e32e1eb5627",
 	"main": "src/index.ts",
 	"build": {
 		"command": "node scripts/gen-deploy-id.cjs"
@@ -24,18 +27,11 @@
 			"head_sampling_rate": 1
 		}
 	},
-	// KV namespace for download-media-bot state cache
-	/*"kv_namespaces": [
-		{
-			"binding": "DOWNLOAD_CACHE",
-			"id": "6769aec205aa4557ab05757c559c9618"
-		}
-	],*/
-	
 	"vars": {
-		"ADMIN_TELEGRAM_ID": "801062947"
+		"ADMIN_TELEGRAM_ID": "801062947",
+		// GITHUB_TOKEN serves every bot user except for repos owned by these accounts, which only the admin reads.
+		"GITHUB_PRIVATE_OWNERS": "EngDawood"
 	},
-	// Analytics Engine dataset for download statistics
 	"analytics_engine_datasets": [
 		{
 			"binding": "ANALYTICS",
@@ -45,27 +41,22 @@
 	"d1_databases": [
 		{
 			"binding": "download_media_bot_db",
-			"database_name": "download-media-bot-db",
-			"database_id": "db10a769-b0ed-438c-9e72-43fd687fbed3"
+			"database_name": "download_media_bot_db",
+			"database_id": "7cf1fdba-28e9-4a78-9a21-cc67a293d739"
 		}
 	],
-	// MUST stay true: adding `routes` below makes wrangler infer `workers_dev: false`,
-	// which kills download-media-bot.engdawood.workers.dev — the host the Telegram
-	// webhook is registered against. Removing this line takes the bot offline.
+	// MUST stay true: the Telegram webhook is registered on download-media.dawod.workers.dev,
+	// and adding `routes` makes wrangler infer `workers_dev: false`.
 	"workers_dev": true,
-	// Custom Domain — Cloudflare creates the DNS record and issues the cert on deploy.
-	// A Custom Domain routes *every* path to this Worker, so dl.engdawood.com serves
-	// /mcp, /api/download, /telegram, /health and /setup alike.
-	"routes": [
-		{
-			"pattern": "dl.engdawood.com",
-			"custom_domain": true
-		}
-	]
-	// Secrets (set via wrangler secret put):
+	// Daily usage summary to the admin: 20:00 UTC = 23:00 Riyadh, today so far.
+	"triggers": {
+		"crons": ["0 20 * * *"]
+	}
+	// Secrets (wrangler secret put):
 	// - TELEGRAM_BOT_TOKEN
 	// - TELEGRAM_WEBHOOK_SECRET
 	// - TELEGRAPH_ACCESS_TOKEN
 	// - PUBLIC_API_KEY  (enables POST /api/download and POST /mcp; both disabled if unset)
+	// - GITHUB_TOKEN (optional; fine-grained with Contents: Read-only; see GITHUB_PRIVATE_OWNERS above; bot only)
 	// - SCI_NET_USERNAME / SCI_NET_PASSWORD (optional; Sci-Net paper downloads — Sci-Hub mirrors need no login)
 }

@@ -103,8 +103,6 @@ app.post('/telegram', async (c) => {
 export default {
 	fetch: app.fetch,
 	// Daily usage summary to the admin (23:00 Riyadh = 20:00 UTC).
-	// The cron is registered in wrangler.bot.jsonc only — the API/MCP
-	// Worker (wrangler.jsonc) has no scheduled trigger.
 	async scheduled(controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
 		if (controller.cron !== DAILY_SUMMARY_CRON) return;
 		try {
