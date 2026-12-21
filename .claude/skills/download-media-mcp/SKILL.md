@@ -1,6 +1,6 @@
 ---
 name: download-media-mcp
-description: How an agent should use the download-media MCP tools (download_media, get_media_info, list_supported_platforms) to turn a social post URL into media files or article text. Use when the user shares a TikTok/Instagram/X/YouTube/Facebook/Threads/SoundCloud/Spotify/Pinterest/etc. link and wants the video, photos, audio, or the full text of an X Article or thread — and the download-media MCP server is connected.
+description: How an agent should use the download-media MCP tools (download_media, get_media_info, list_supported_platforms) to turn a social post or file link into media files, documents or article text. Use when the user shares a TikTok/Instagram/X/YouTube/Facebook/Threads/SoundCloud/Spotify/Pinterest/etc. link, or a Google Drive/MediaFire/SharePoint/OneDrive/archive.org link or a paper DOI, and wants the video, photos, audio, or the full text of an X Article or thread — and the download-media MCP server is connected.
 ---
 
 # Using the download-media MCP tools
