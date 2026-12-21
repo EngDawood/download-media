@@ -49,7 +49,12 @@ app.post('/api/test-download', localOnlyGuard, handleTestDownload);
 
 app.post('/telegram', async (c) => {
 	const secret = c.req.header('X-Telegram-Bot-Api-Secret-Token');
-	if (c.env.TELEGRAM_WEBHOOK_SECRET && secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
+	// Fail closed: without a configured secret there is no way to tell a real
+	// Telegram update from a forged POST, so reject instead of accepting all.
+	if (!c.env.TELEGRAM_WEBHOOK_SECRET) {
+		return c.json({ error: 'Forbidden' }, 403);
+	}
+	if (secret !== c.env.TELEGRAM_WEBHOOK_SECRET) {
 		return c.json({ error: 'Unauthorized' }, 401);
 	}
 
