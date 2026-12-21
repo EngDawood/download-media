@@ -1,6 +1,6 @@
 /**
  * Daily usage summary, sent to the admin by the 23:00 Riyadh cron
- * (20:00 UTC, `0 20 * * *` in wrangler.bot.jsonc).
+ * (20:00 UTC, `0 20 * * *` in wrangler.jsonc).
  *
  * Headline numbers come from `daily_stats` (exact per-day counters). The
  * top-platform / top-user / top-failure lists read the rolling
@@ -13,7 +13,7 @@ import { getStatsReport } from '../../utils/stats-d1';
 import { t, DEFAULT_LOCALE, type Locale } from '../../i18n';
 import { log } from '../../utils/logger';
 
-/** The cron expression in wrangler.bot.jsonc; the scheduled handler only runs for it. */
+/** The cron expression in wrangler.jsonc; the scheduled handler only runs for it. */
 export const DAILY_SUMMARY_CRON = '0 20 * * *';
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
