@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.2.0](https://github.com/EngDawood/download-media/compare/download-media-bot-v1.1.0...download-media-bot-v1.2.0) (2026-12-21)
+
+
+### Features
+
+* add original Instagram caption from the post page's og:description ([9ba9bd8](https://github.com/EngDawood/download-media/commit/9ba9bd8930afdb32153342881b0a1395825b1676))
+* add original Instagram caption from the post page's og:description ([0f0e6ba](https://github.com/EngDawood/download-media/commit/0f0e6ba4a5ea618f04ab870d226155568d000180))
+* daily usage summary cron + Download Video offer after audio ([6e38611](https://github.com/EngDawood/download-media/commit/6e386110883e75281793f3b2b330d31182f776a4))
+* daily usage summary cron + Download Video offer after audio ([c4a4643](https://github.com/EngDawood/download-media/commit/c4a4643acad4bdd5734e353e9581abd8958e59c3))
+* **downloader:** add SharePoint / OneDrive download provider ([3c01dcb](https://github.com/EngDawood/download-media/commit/3c01dcb1ba3ffebd764fa0ed38ea75ef2f751ee8))
+* **downloader:** add SharePoint / OneDrive download provider ([116433d](https://github.com/EngDawood/download-media/commit/116433dfceabd279b7f91f6c6977bcb05dd348b6))
+* forward dl.engdawood.com to the dawod Worker through a proxy Worker ([d72588a](https://github.com/EngDawood/download-media/commit/d72588a58e3d6256cc48c1083c953527598f4bdc))
+* per-user preferred download type (/mode, video / mp3) ([7b8ca04](https://github.com/EngDawood/download-media/commit/7b8ca04c59c1f610b4baf976efb87a66d6a4365d))
+* per-user preferred download type (video / mp3) ([c4f2e9a](https://github.com/EngDawood/download-media/commit/c4f2e9aa148b90077b882b8f6c789fb2b701011b))
+
+
+### Bug Fixes
+
+* guest Retry replayed the admin's last link ([d2ab570](https://github.com/EngDawood/download-media/commit/d2ab570d7ff1b78837fdc91e3eb9e70fa7199a80))
+* **proxy:** drop the incoming Host header before forwarding ([ff981ca](https://github.com/EngDawood/download-media/commit/ff981ca69a5e9f8e4e574d0d2ba4ba4c1d37d098))
+* treat extracted media links as media + browser UA for cobalt ([c527f43](https://github.com/EngDawood/download-media/commit/c527f43bc62ed7a0e340edd6716d86266fa4db66))
+* treat extracted media links as media + browser UA for cobalt ([c5e7cff](https://github.com/EngDawood/download-media/commit/c5e7cff415e22f6ae6a4462d10a44553545cd8fa))
+* **webhook:** fail closed when the webhook secret is unset ([91269b4](https://github.com/EngDawood/download-media/commit/91269b47bf62166a8626de7c223ca796d49d050e))
+* **webhook:** fail closed when the webhook secret is unset ([11c2240](https://github.com/EngDawood/download-media/commit/11c22402cf9ffbb2908f45886f41ae1ae1e43b44))
+
 ## [1.1.0](https://github.com/EngDawood/download-media/compare/download-media-bot-v1.0.0...download-media-bot-v1.1.0) (2026-11-13)
 
 
