@@ -22,7 +22,12 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 		// reading the admin's state instead re-downloaded the admin's last link into the guest's chat.
 		const isAdmin = userId === adminId;
 		const perUserAction =
-			action === 'yt:mp3' || action === 'video' || action === 'q' || action.startsWith('q:') || action === 'alt' || (action === 'retry' && !isAdmin);
+			action === 'yt:mp3' ||
+			action === 'video' ||
+			action === 'q' ||
+			action.startsWith('q:') ||
+			action === 'alt' ||
+			(action === 'retry' && !isAdmin);
 		const stateOwner = perUserAction ? userId : adminId;
 		const state = await getAdminState(db, stateOwner);
 
