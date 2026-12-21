@@ -54,11 +54,23 @@ const SUPPORTED_PLATFORMS = [
 	'SharePoint / OneDrive',
 ];
 
+/** Every kind of link the downloader accepts, sent to clients so they try any of them. */
+const LINK_TYPES = [
+	'social posts with video, photos or audio (including galleries and albums)',
+	'X Articles and threads, as full text',
+	'music track links (SoundCloud, Spotify)',
+	'file-host share links (Google Drive / Docs, MediaFire, SharePoint / OneDrive)',
+	'GitHub repositories, branches, folders and files',
+	'paper DOIs, bare or as a doi.org / Sci-Hub / Sci-Net link',
+	'Internet Archive books and files',
+	'direct links to any file (video, audio, image, PDF, ZIP and so on)',
+	'any other web page, through a generic fallback',
+];
+
 const INSTRUCTIONS =
-	'Downloads media and files from a URL: video, photo and audio from social platforms, plus files and ' +
-	'documents from file hosts (Google Drive, MediaFire, SharePoint / OneDrive), papers by DOI (Sci-Hub) and ' +
-	'books (Internet Archive). When the user asks to download any link, call download_media with it before ' +
-	'saying it cannot be done; an unlisted site still goes through a generic fallback. It returns direct, downloadable file links — the tool returns links, not file bytes, so fetch the ' +
+	`Downloads media and files from a URL. Link types: ${LINK_TYPES.join('; ')}. ` +
+	'When the user asks to download any link, call download_media with it before saying it cannot be done. ' +
+	'It returns direct, downloadable file links — the tool returns links, not file bytes, so fetch the ' +
 	'returned URLs yourself. Links are often signed and short-lived: download promptly rather than storing them.';
 
 const TOOLS = [
@@ -122,8 +134,8 @@ const TOOLS = [
 		name: 'list_supported_platforms',
 		title: 'List supported platforms',
 		description:
-			'List the platforms with dedicated extractors. Any other URL is still attempted through a ' +
-			'generic fallback, which may or may not return media.',
+			'List the platforms with dedicated extractors and every accepted link type. Any other URL is still ' +
+			'attempted through a generic fallback, which may or may not return media.',
 		inputSchema: { type: 'object' as const, properties: {} },
 		annotations: { readOnlyHint: true },
 	},
@@ -282,6 +294,7 @@ async function dispatchTool(name: string, args: Record<string, unknown>, env: En
 		case 'list_supported_platforms':
 			return toolResult({
 				platforms: SUPPORTED_PLATFORMS,
+				linkTypes: LINK_TYPES,
 				fallback: 'Other URLs are attempted via a generic extractor and may still work.',
 			});
 		default:
