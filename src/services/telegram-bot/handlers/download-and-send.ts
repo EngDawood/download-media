@@ -15,6 +15,7 @@ import { t, DEFAULT_LOCALE, type Locale } from '../../../i18n';
 import { KV_KEY_INSTAGRAM_FOOTER, DEFAULT_INSTAGRAM_FOOTER } from '../../../constants';
 import { log } from '../../../utils/logger';
 import { isSexualResult } from '../../moderation';
+import { canOfferTelegraph } from '../../../utils/url-detector';
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -151,6 +152,11 @@ export async function downloadAndSendMedia(
 		]).catch(() => {});
 	};
 
+	// A failed generic link (not a social post, not a file/media URL) most
+	// likely points at a readable web page — offer to republish it as a
+	// Telegraph page instead of leaving the user with only Retry.
+	const offerTelegraph = !directUrl && canOfferTelegraph(options?.originalUrl ?? url, platform);
+
 	const showError = async (errorText: string, parseMode?: 'HTML', rawError?: string) => {
 		if (!options?.guestMode && options?.db && options?.adminId) {
 			await setAdminState(options.db, options.adminId, {
@@ -160,6 +166,7 @@ export async function downloadAndSendMedia(
 			const keyboard = new InlineKeyboard()
 				.text(t(locale, 'download.btn_retry'), 'dl:retry')
 				.text(t(locale, 'callback.cancelled'), 'dl:cancel');
+			if (offerTelegraph) keyboard.row().text(t(locale, 'download.btn_telegraph'), 'dl:telegraph');
 			const editOpts = { ...(parseMode ? { parse_mode: parseMode } : {}), reply_markup: keyboard } as const;
 			try {
 				await bot.api.editMessageText(chatId, statusMessageId!, errorText, editOpts);
@@ -188,6 +195,7 @@ export async function downloadAndSendMedia(
 			const keyboard = new InlineKeyboard()
 				.text(t(locale, 'download.btn_retry'), 'dl:retry')
 				.text(t(locale, 'download.btn_report_admin'), 'report:issue');
+			if (offerTelegraph) keyboard.row().text(t(locale, 'download.btn_telegraph'), 'dl:telegraph');
 			try {
 				await bot.api.editMessageText(chatId, statusMessageId!, fullText, {
 					parse_mode: 'HTML',

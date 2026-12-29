@@ -35,6 +35,8 @@ export interface ArticleDoc {
 	blocks: Block[];
 	/** Short summary, used as a fallback when no blocks parse. */
 	previewText?: string;
+	/** Byline when the source carries one (generic web pages; X articles use the tweet author). */
+	author?: string;
 }
 
 /**

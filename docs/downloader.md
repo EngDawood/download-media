@@ -29,6 +29,14 @@ try AIO (richer data, caption, gallery) → fallback to platform-specific btch e
 
 Twitter is the exception: `FxTwitter API (primary) → btch AIO → btch twitter endpoint`. FxTwitter is used first because it returns full tweet text, per-video thumbnails, and properly separated `videos[]`/`photos[]` arrays. See `docs/FxEmbed-API.md`.
 
+**Generic web pages:** a link that is neither a known platform post nor a
+direct file/media URL gets a "Create Telegraph Page" button on the failure
+message (bot only, never automatic). Tapping it fetches the page, extracts
+the readable body (`web-page.ts`: `<article>`/`<main>` scope, chrome
+stripped, no new dependency), and publishes it to Telegraph with source
+attribution, reusing the X Article block model. Pages with too little
+readable text (JS shells, login walls) report that instead of publishing.
+
 ## Per-platform behaviour
 
 **Supported platforms:** TikTok, Instagram, X/Twitter, YouTube, Facebook, Threads, SoundCloud, Spotify, Pinterest, Douyin, GitHub, Google Drive, MediaFire, CapCut, SnackVideo, Internet Archive, Sci-Hub, SharePoint / OneDrive

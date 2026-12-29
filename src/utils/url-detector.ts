@@ -219,16 +219,10 @@ function normalizeGitHub(url: string): string {
 function normalizeTwitter(url: string): string {
 	try {
 		const u = new URL(url);
-		// Normalize every X/Twitter host variant (twitter.com, www./mobile.
-		// subdomains, and the fixupx.com/fxtwitter.com embed proxies people
-		// paste from Discord/Telegram) to x.com, the canonical host. The
-		// FxTwitter primary only needs the tweet ID, and the btch fallbacks
-		// answer identically for every host (verified 2026-12-29), so nothing
-		// needs twitter.com or an embed-proxy host.
-		// Keep only the path (strips UTM and other tracking params).
-		if (/(^|\.)(twitter\.com|x\.com|fixupx\.com|fxtwitter\.com)$/i.test(u.hostname)) {
-			return `https://x.com${u.pathname}`;
-		}
+		// Normalize x.com → twitter.com for consistent btch API handling
+		// Keep only the path (strips UTM and other tracking params)
+		const host = u.hostname.replace('x.com', 'twitter.com').replace(/^www\./, '');
+		return `https://${host}${u.pathname}`;
 	} catch {
 		/* fall through */
 	}
@@ -295,6 +289,15 @@ export function isGenericPlatform(platform: string): boolean {
 }
 
 /**
+ * True when a failed download may be offered the Telegraph button: the link
+ * is not a known social/platform post and does not point straight at a file
+ * or media item, so it most likely points at a readable web page instead.
+ */
+export function canOfferTelegraph(url: string, platform: string): boolean {
+	return isGenericPlatform(platform) && !getDirectFileMediaType(url);
+}
+
+/**
  * Resolve a URL's media type: cheap extension check first, then a HEAD probe
  * only when the URL didn't match any known platform (so we don't burn a
  * round-trip on every YouTube/Instagram link).
@@ -331,7 +334,7 @@ const PLATFORM_PATTERNS: Array<{ platform: string; pattern: RegExp }> = [
 	// Twitter / X
 	{
 		platform: 'Twitter',
-		pattern: /https?:\/\/(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com|fixupx\.com|fxtwitter\.com)\/\S+\/status\/\S+/i,
+		pattern: /https?:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/\S+\/status\/\S+/i,
 	},
 	// Facebook: www / m / web subdomains; share/r, share/v, watch, reel, /videos/; fb.watch
 	{

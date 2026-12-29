@@ -1,5 +1,5 @@
 import { log } from '../../utils/logger';
-import { parseArticle, type Block, type Inline } from './article-doc';
+import { parseArticle, type ArticleDoc, type Block, type Inline } from './article-doc';
 
 // ─── Telegraph node types ─────────────────────────────────────────────────────
 
@@ -103,6 +103,39 @@ function tweetToTelegraphNodes(tweet: any, index: number): TelegraphContent {
 	return nodes;
 }
 
+/** One Telegraph createPage call. Returns the page URL, or null on any failure. */
+async function createTelegraphPage(
+	title: string,
+	authorName: string,
+	authorUrl: string,
+	content: TelegraphContent,
+	accessToken: string,
+): Promise<string | null> {
+	const res = await fetch('https://api.telegra.ph/createPage', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			access_token: accessToken,
+			title: title.slice(0, 256), // Telegraph title max 256 chars
+			author_name: authorName.slice(0, 128),
+			author_url: authorUrl,
+			content: JSON.stringify(content),
+			return_content: false,
+		}),
+		signal: AbortSignal.timeout(10_000),
+	});
+	if (!res.ok) {
+		log('warn', 'telegraph', 'createPage HTTP error', { status: res.status });
+		return null;
+	}
+	const data: any = await res.json();
+	if (!data.ok) {
+		log('warn', 'telegraph', 'createPage API error', { error: data.error });
+		return null;
+	}
+	return data.result?.url ?? null;
+}
+
 /**
  * Publish a thread (array of FxTwitter tweet objects, oldest first) to Telegraph.
  * Returns the Telegraph page URL, or null on failure.
@@ -134,34 +167,7 @@ export async function publishThreadToTelegraph(tweets: any[], accessToken: strin
 			content.push(...tweetToTelegraphNodes(tweets[i], i));
 		}
 
-		const body = JSON.stringify({
-			access_token: accessToken,
-			title: title.slice(0, 256),
-			author_name: author?.name ?? 'Unknown',
-			author_url: first.url,
-			content: JSON.stringify(content),
-			return_content: false,
-		});
-
-		const res = await fetch('https://api.telegra.ph/createPage', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body,
-			signal: AbortSignal.timeout(10_000),
-		});
-
-		if (!res.ok) {
-			log('warn', 'telegraph', 'createPage (thread) HTTP error', { status: res.status });
-			return null;
-		}
-
-		const data: any = await res.json();
-		if (!data.ok) {
-			log('warn', 'telegraph', 'createPage (thread) API error', { error: data.error });
-			return null;
-		}
-
-		return data.result?.url ?? null;
+		return await createTelegraphPage(title, author?.name ?? 'Unknown', first.url, content, accessToken);
 	} catch (e) {
 		log('warn', 'telegraph', 'publishThreadToTelegraph failed', { error: (e as Error).message });
 		return null;
@@ -197,36 +203,37 @@ export async function publishArticleToTelegraph(
 
 		content.push(...blocksToTelegraph(doc.blocks));
 
-		const body = JSON.stringify({
-			access_token: accessToken,
-			title: title.slice(0, 256), // Telegraph title max 256 chars
-			author_name: author.name,
-			author_url: tweetUrl,
-			content: JSON.stringify(content),
-			return_content: false,
-		});
-
-		const res = await fetch('https://api.telegra.ph/createPage', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body,
-			signal: AbortSignal.timeout(10_000),
-		});
-
-		if (!res.ok) {
-			log('warn', 'telegraph', 'createPage HTTP error', { status: res.status });
-			return null;
-		}
-
-		const data: any = await res.json();
-		if (!data.ok) {
-			log('warn', 'telegraph', 'createPage API error', { error: data.error });
-			return null;
-		}
-
-		return data.result?.url ?? null;
+		return await createTelegraphPage(title, author.name, tweetUrl, content, accessToken);
 	} catch (e) {
 		log('warn', 'telegraph', 'publishArticleToTelegraph failed', { error: (e as Error).message });
+		return null;
+	}
+}
+
+/**
+ * Create a Telegraph page from a generic web page document (see web-page.ts).
+ * Cover first, then a source-attribution line, then the extracted blocks.
+ * Returns the Telegraph page URL, or null on failure.
+ */
+export async function publishWebPageToTelegraph(doc: ArticleDoc, sourceUrl: string, accessToken: string): Promise<string | null> {
+	try {
+		const hostname = new URL(sourceUrl).hostname.replace(/^www\./, '');
+		const content: TelegraphContent = [];
+		if (doc.cover) {
+			content.push({ tag: 'figure', children: [{ tag: 'img', attrs: { src: doc.cover } }] });
+		}
+		content.push({
+			tag: 'p',
+			children: [
+				'🔗 Source: ',
+				{ tag: 'a', attrs: { href: sourceUrl }, children: [hostname] },
+				...(doc.author ? [` — ${doc.author}`] : []),
+			],
+		});
+		content.push(...blocksToTelegraph(doc.blocks));
+		return await createTelegraphPage(doc.title || hostname, doc.author || hostname, sourceUrl, content, accessToken);
+	} catch (e) {
+		log('warn', 'telegraph', 'publishWebPageToTelegraph failed', { error: (e as Error).message });
 		return null;
 	}
 }
