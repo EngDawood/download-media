@@ -127,6 +127,12 @@ export const ar: Translations = {
 	'download.btn_epub': '📖 الحصول على EPUB',
 	'download.btn_other_quality': '🎚 جودة أخرى',
 	'download.btn_retry': '🔄 إعادة محاولة التحميل',
+	'download.btn_telegraph': '📄 إنشاء صفحة Telegraph',
+	'download.telegraph_creating': '📄 جارٍ قراءة الصفحة وإنشاء صفحة Telegraph…',
+	'download.telegraph_done': '📄 <b>{title}</b>\n\n🔗 <a href="{url}">اقرأ على Telegraph</a>',
+	'download.telegraph_no_content':
+		'😕 لم يتم العثور على نص مقال قابل للقراءة في تلك الصفحة — قد تحتاج JavaScript أو تسجيل دخول، فلا يمكن إنشاء صفحة Telegraph منها.',
+	'download.telegraph_failed': '❌ تعذّر إنشاء صفحة Telegraph. حاول مرة أخرى بعد قليل.',
 	'download.btn_report_admin': '📬 الإبلاغ عن مشكلة',
 	'download.contact_admin': 'تحتاج مساعدة؟ انضم لقناة الدعم @dawo5d أو تواصل مع المشرف @Daw5d.',
 	'download.report_sent': '✅ تم تسجيل البلاغ.',

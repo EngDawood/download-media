@@ -2,7 +2,11 @@ import { InlineKeyboard } from 'grammy';
 import type { Bot } from 'grammy';
 import { getAdminState, clearAdminState } from '../storage/admin-state';
 import { downloadAndSendMedia } from '../handlers/download-and-send';
+import { createTelegraphFromUrl } from '../../downloader/web-page';
+import { canOfferTelegraph, isBlockedDomain } from '../../../utils/url-detector';
 import { t, getLocale } from '../../../i18n';
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): void {
 	const adminId = parseInt(env.ADMIN_TELEGRAM_ID, 10);
@@ -27,7 +31,8 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			action === 'q' ||
 			action.startsWith('q:') ||
 			action === 'alt' ||
-			(action === 'retry' && !isAdmin);
+			(action === 'retry' && !isAdmin) ||
+			(action === 'telegraph' && !isAdmin);
 		const stateOwner = perUserAction ? userId : adminId;
 		const state = await getAdminState(db, stateOwner);
 
@@ -59,6 +64,50 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 				originalUrl: downloadUrl,
 				telegraphToken,
 			});
+			return;
+		}
+
+		// Telegraph page for a generic web link whose download failed — the
+		// button is only offered for non-social, non-file URLs, and that is
+		// re-checked here so a stale state cannot publish anything else.
+		// State stays in place on failure so Retry/Telegraph remain tappable.
+		if (action === 'telegraph') {
+			if (!canOfferTelegraph(downloadUrl, downloadPlatform || '') || (!isAdmin && isBlockedDomain(downloadUrl, true))) {
+				await ctx.answerCallbackQuery({ text: t(locale, 'callback.session_expired') });
+				return;
+			}
+			await ctx.answerCallbackQuery();
+			if (msgId) {
+				await bot.api.editMessageText(chatId, msgId, t(locale, 'download.telegraph_creating')).catch(() => {});
+			}
+			const outcome = await createTelegraphFromUrl(downloadUrl, telegraphToken);
+			if (!outcome.ok) {
+				const key = outcome.reason === 'no_content' ? 'download.telegraph_no_content' : 'download.telegraph_failed';
+				const keyboard = new InlineKeyboard().text(t(locale, 'download.btn_retry'), 'dl:retry');
+				if (msgId) {
+					await bot.api
+						.editMessageText(chatId, msgId, t(locale, key), { reply_markup: keyboard })
+						.catch(() => bot.api.sendMessage(chatId, t(locale, key), { reply_markup: keyboard }).catch(() => {}));
+				}
+				return;
+			}
+			await clearAdminState(db, stateOwner);
+			const { telegraphUrl, title, cover } = outcome.result;
+			const doneText = t(locale, 'download.telegraph_done', { title: escapeHtml(title), url: telegraphUrl });
+			if (cover) {
+				const sent = await bot.api.sendPhoto(chatId, cover, { caption: doneText, parse_mode: 'HTML' }).catch(() => null);
+				if (sent) {
+					if (msgId) await bot.api.deleteMessage(chatId, msgId).catch(() => {});
+					return;
+				}
+			}
+			if (msgId) {
+				await bot.api
+					.editMessageText(chatId, msgId, doneText, { parse_mode: 'HTML' })
+					.catch(() => bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {}));
+			} else {
+				await bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {});
+			}
 			return;
 		}
 
