@@ -2,7 +2,7 @@ import { log } from '../../../utils/logger';
 import type { IDownloaderProvider } from '../../../types/downloader-provider';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../../types/downloader';
 import { btchFetch } from '../btch-client';
-import { classifyError, mostPermanent, type FailureKind } from '../failure';
+import { classifyError, kindFromStatus, mostPermanent, type FailureKind } from '../failure';
 import { tryAIO } from '../aio-parser';
 import { buildCaption, isUrl, detectMediaType, parseTwimgVariants } from '../media-helpers';
 import { publishArticleToTelegraph, publishThreadToTelegraph } from '../telegraph-publisher';
@@ -12,7 +12,7 @@ import { articleToHtml } from '../article-html';
 // ─── FxTwitter (primary) ─────────────────────────────────────────────────────
 
 function extractTweetId(url: string): string | null {
-	const match = url.match(/(?:twitter\.com|x\.com)\/[^/]+\/status\/(\d+)/i);
+	const match = url.match(/(?:twitter\.com|x\.com|fixupx\.com|fxtwitter\.com)\/[^/]+\/status\/(\d+)/i);
 	return match ? match[1] : null;
 }
 
@@ -270,32 +270,56 @@ async function tweetToResult(tweet: any, url: string, accessToken: string): Prom
 async function tryViaFxTwitter(url: string, accessToken: string, failures: FailureKind[]): Promise<DownloaderResult | null> {
 	const id = extractTweetId(url);
 	if (!id) return null;
-	try {
-		const res = await fetch(`https://api.fxtwitter.com/i/status/${id}`, {
-			headers: { 'User-Agent': 'DownloadMediaBot/1.0 (https://github.com/dawo5d/download-media)' },
-			signal: AbortSignal.timeout(10_000),
-		});
 
-		if (res.status === 401)
-			return { status: 'error', error: 'This tweet is from a private account and cannot be downloaded.', failureKind: 'gone' };
-		if (res.status === 404) return { status: 'error', error: 'This tweet no longer exists or has been deleted.', failureKind: 'gone' };
-		if (!res.ok) {
-			log('warn', 'downloader:Twitter', 'fxtwitter non-OK response', { status: res.status });
+	// FxTwitter is the only working X extractor right now — both btch
+	// fallbacks currently answer empty for X posts (verified 2026-12-29:
+	// twitter endpoint returns url:[{},{}], AIO fails its Cloudflare token).
+	// One transient FxTwitter miss therefore failed the whole download, so
+	// retry the fetch once on a timeout/network error or a 429/5xx.
+	// 401/404 are permanent answers about the tweet and never retry.
+	for (let attempt = 0; attempt < 2; attempt++) {
+		if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 600));
+		let tweet: any;
+		try {
+			const res = await fetch(`https://api.fxtwitter.com/i/status/${id}`, {
+				headers: { 'User-Agent': 'DownloadMediaBot/1.0 (https://github.com/dawo5d/download-media)' },
+				signal: AbortSignal.timeout(10_000),
+			});
+
+			if (res.status === 401)
+				return { status: 'error', error: 'This tweet is from a private account and cannot be downloaded.', failureKind: 'gone' };
+			if (res.status === 404) return { status: 'error', error: 'This tweet no longer exists or has been deleted.', failureKind: 'gone' };
+			if (!res.ok) {
+				log('warn', 'downloader:Twitter', 'fxtwitter non-OK response', { status: res.status, attempt });
+				if (attempt === 0 && (res.status === 429 || res.status >= 500)) continue;
+				failures.push(kindFromStatus(res.status));
+				return null;
+			}
+
+			const data: any = await res.json();
+			tweet = data?.tweet;
+			if (!tweet) return null;
+		} catch (e) {
+			log('warn', 'downloader:Twitter', 'fxtwitter failed', { error: (e as Error).message, attempt });
+			if (attempt === 0) continue;
+			failures.push(classifyError(e));
 			return null;
 		}
 
-		const data: any = await res.json();
-		const tweet = data?.tweet;
-		if (!tweet) return null;
-
-		const result = await tweetToResult(tweet, url, accessToken);
-		// X marks a post sensitive when its author or moderation flagged the media (adult or graphic).
-		// Carried on the result so the bot can refuse it for guests while the admin still gets it.
-		if (result && (tweet.possibly_sensitive || tweet.quote?.possibly_sensitive)) result.sensitive = true;
-		return result;
-	} catch (e) {
-		failures.push(classifyError(e));
-		log('warn', 'downloader:Twitter', 'fxtwitter failed', { error: (e as Error).message });
+		// Outside the fetch retry: a failure building the result (e.g.
+		// Telegraph) must not re-fetch or double-publish, but still falls
+		// through to the btch strategies like any other FxTwitter miss.
+		try {
+			const result = await tweetToResult(tweet, url, accessToken);
+			// X marks a post sensitive when its author or moderation flagged the media (adult or graphic).
+			// Carried on the result so the bot can refuse it for guests while the admin still gets it.
+			if (result && (tweet.possibly_sensitive || tweet.quote?.possibly_sensitive)) result.sensitive = true;
+			return result;
+		} catch (e) {
+			failures.push(classifyError(e));
+			log('warn', 'downloader:Twitter', 'fxtwitter result failed', { error: (e as Error).message });
+			return null;
+		}
 	}
 	return null;
 }
@@ -350,7 +374,7 @@ async function tryViaBtch(url: string, failures: FailureKind[]): Promise<Downloa
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export class TwitterProvider implements IDownloaderProvider {
-	readonly platforms = ['twitter.com', 'x.com'];
+	readonly platforms = ['twitter.com', 'x.com', 'fixupx.com', 'fxtwitter.com'];
 
 	private accessToken: string;
 
