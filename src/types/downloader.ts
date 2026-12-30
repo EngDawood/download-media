@@ -40,6 +40,17 @@ export interface MediaItem {
 	variants?: MediaVariant[];
 }
 
+/** One downloadable file from a multi-file item (archive.org volumes/formats). */
+export interface FileOption {
+	/** Format group shown first in the picker, e.g. 'PDF', 'EPUB', 'FULL TEXT', 'JSON'. */
+	format: string;
+	/** Button label inside the format, e.g. '1 · 33.4 MB'. */
+	label: string;
+	url: string;
+	filename: string;
+	filesize?: number;
+}
+
 export interface DownloaderResult {
 	status: 'success' | 'error' | 'picker';
 	media?: MediaItem[];
@@ -84,6 +95,13 @@ export interface DownloaderResult {
 	 * the PDF for people who wanted a flat, universally-viewable copy instead.
 	 */
 	altFormat?: { label: string; url: string; filename: string };
+	/**
+	 * Every downloadable file worth offering from a multi-file item
+	 * (archive.org: each volume as PDF/EPUB/FULL TEXT/JSON). The bot shows
+	 * these as a format → file picker after sending the main file; API/MCP
+	 * clients get the list inline.
+	 */
+	fileOptions?: FileOption[];
 	/**
 	 * The source flagged this post as sensitive (adult or graphic media). Set by X only, from
 	 * FxTwitter's `possibly_sensitive`; the btch fallbacks carry no such flag, so it stays unset there.
