@@ -94,20 +94,25 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			await clearAdminState(db, stateOwner);
 			const { telegraphUrl, title, cover } = outcome.result;
 			const doneText = t(locale, 'download.telegraph_done', { title: escapeHtml(title), url: telegraphUrl });
+			// Like X threads: cover photo first, then the Telegraph link in its
+			// own text message. Instant View only attaches to a link-preview
+			// message — a link buried in a photo caption opens as an external
+			// link instead, so the preview URL is pinned explicitly here.
 			if (cover) {
-				const sent = await bot.api.sendPhoto(chatId, cover, { caption: doneText, parse_mode: 'HTML' }).catch(() => null);
-				if (sent) {
-					if (msgId) await bot.api.deleteMessage(chatId, msgId).catch(() => {});
-					return;
-				}
-			}
-			if (msgId) {
 				await bot.api
-					.editMessageText(chatId, msgId, doneText, { parse_mode: 'HTML' })
-					.catch(() => bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {}));
-			} else {
-				await bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {});
+					.sendPhoto(chatId, cover, {
+						caption: t(locale, 'download.telegraph_title', { title: escapeHtml(title) }),
+						parse_mode: 'HTML',
+					})
+					.catch(() => null);
 			}
+			await bot.api
+				.sendMessage(chatId, doneText, {
+					parse_mode: 'HTML',
+					link_preview_options: { url: telegraphUrl, prefer_large_media: true },
+				})
+				.catch(() => {});
+			if (msgId) await bot.api.deleteMessage(chatId, msgId).catch(() => {});
 			return;
 		}
 
