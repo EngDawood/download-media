@@ -64,7 +64,7 @@ const ADMIN_COMMANDS_AR = [
 const SUPPORTED_PLATFORMS = [
 	'TikTok',
 	'Instagram',
-	'X / Twitter',
+	'X',
 	'YouTube',
 	'Facebook',
 	'Threads',

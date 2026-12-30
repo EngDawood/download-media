@@ -26,7 +26,7 @@ describe('resolveDownloadMode', () => {
 		// so asking for audio there would only mislabel the status message.
 		expect(resolveDownloadMode('mp3', 'Instagram')).toBe('auto');
 		expect(resolveDownloadMode('mp3', 'Facebook')).toBe('auto');
-		expect(resolveDownloadMode('mp3', 'Twitter')).toBe('auto');
+		expect(resolveDownloadMode('mp3', 'X')).toBe('auto');
 	});
 
 	it('forces audio for SoundCloud and Spotify regardless of preference', () => {

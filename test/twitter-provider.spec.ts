@@ -49,7 +49,7 @@ describe('detectMediaUrl() — X/Twitter normalization', () => {
 			'https://fixupx.com/crystal_dsgn/status/2137573535669243945',
 			'https://fxtwitter.com/crystal_dsgn/status/2137573535669243945',
 		]) {
-			expect(detectMediaUrl(link)).toEqual({ url: POST_URL, platform: 'Twitter' });
+			expect(detectMediaUrl(link)).toEqual({ url: POST_URL, platform: 'X' });
 		}
 	});
 });
@@ -91,8 +91,39 @@ describe('TwitterProvider FxTwitter retry', () => {
 		const calls = stubFetch([() => new Response('busy', { status: 503 })]);
 		const result = await new TwitterProvider('token').download(POST_URL, 'auto');
 		expect(result.status).toBe('error');
-		expect(result.error).toBe('No Twitter media found');
+		expect(result.error).toContain('No media found in this X post');
 		expect(calls.filter((c) => c === 'fxtwitter')).toHaveLength(2);
 		expect(calls).toContain('btch');
+	});
+});
+
+describe('TwitterProvider VxTwitter fallback', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('serves media from VxTwitter when FxTwitter is down, without touching btch', async () => {
+		const calls: string[] = [];
+		vi.stubGlobal('fetch', async (input: string) => {
+			if (input.includes('api.fxtwitter.com')) {
+				calls.push('fxtwitter');
+				return new Response('busy', { status: 503 });
+			}
+			if (input.includes('api.vxtwitter.com')) {
+				calls.push('vxtwitter');
+				return Response.json({
+					text: 'صباح الخير',
+					user_screen_name: 'lvr_108',
+					possibly_sensitive: false,
+					media_extended: [{ type: 'video', url: VIDEO_URL, thumbnail_url: 'https://pbs.twimg.com/thumb.jpg' }],
+				});
+			}
+			calls.push('btch');
+			return Response.json({ status: true, title: '', url: [{}, {}] });
+		});
+		const result = await new TwitterProvider('token').download(POST_URL, 'auto');
+		expect(result.status).toBe('success');
+		expect(result.media?.[0]).toEqual({ type: 'video', url: VIDEO_URL });
+		expect(calls).toEqual(['fxtwitter', 'fxtwitter', 'vxtwitter']);
 	});
 });

@@ -24,7 +24,7 @@ async function handleArticle(tweet: any, tweetUrl: string, accessToken: string):
 	// media_entities lives on the article itself; the tweet-level field is a legacy fallback.
 	const article = { ...tweet.article, media_entities: tweet.article.media_entities ?? tweet.media_entities };
 
-	const title = article.title?.trim() || 'Twitter Article';
+	const title = article.title?.trim() || 'X Article';
 	const preview = article.preview_text?.trim() || '';
 	const coverUrl: string | undefined = article.cover_media?.media_info?.original_img_url;
 	const avatar: string | undefined = tweet.author?.avatar_url;
@@ -147,7 +147,7 @@ async function fetchThreadV2(tweetId: string, screenName: string | undefined): P
 		const author = screenName?.toLowerCase();
 		return data.thread.filter((t: any) => t?.author?.screen_name?.toLowerCase() === author);
 	} catch (e) {
-		log('warn', 'downloader:Twitter', 'fxtwitter v2 thread failed', { error: (e as Error).message });
+		log('warn', 'downloader:X', 'fxtwitter v2 thread failed', { error: (e as Error).message });
 		return null;
 	}
 }
@@ -290,7 +290,7 @@ async function tryViaFxTwitter(url: string, accessToken: string, failures: Failu
 				return { status: 'error', error: 'This tweet is from a private account and cannot be downloaded.', failureKind: 'gone' };
 			if (res.status === 404) return { status: 'error', error: 'This tweet no longer exists or has been deleted.', failureKind: 'gone' };
 			if (!res.ok) {
-				log('warn', 'downloader:Twitter', 'fxtwitter non-OK response', { status: res.status, attempt });
+				log('warn', 'downloader:X', 'fxtwitter non-OK response', { status: res.status, attempt });
 				if (attempt === 0 && (res.status === 429 || res.status >= 500)) continue;
 				failures.push(kindFromStatus(res.status));
 				return null;
@@ -300,7 +300,7 @@ async function tryViaFxTwitter(url: string, accessToken: string, failures: Failu
 			tweet = data?.tweet;
 			if (!tweet) return null;
 		} catch (e) {
-			log('warn', 'downloader:Twitter', 'fxtwitter failed', { error: (e as Error).message, attempt });
+			log('warn', 'downloader:X', 'fxtwitter failed', { error: (e as Error).message, attempt });
 			if (attempt === 0) continue;
 			failures.push(classifyError(e));
 			return null;
@@ -317,11 +317,54 @@ async function tryViaFxTwitter(url: string, accessToken: string, failures: Failu
 			return result;
 		} catch (e) {
 			failures.push(classifyError(e));
-			log('warn', 'downloader:Twitter', 'fxtwitter result failed', { error: (e as Error).message });
+			log('warn', 'downloader:X', 'fxtwitter result failed', { error: (e as Error).message });
 			return null;
 		}
 	}
 	return null;
+}
+
+/**
+ * Second extractor — VxTwitter API. Independent of FxTwitter, so a transient
+ * FxTwitter outage (the usual cause of an X download failing while the same
+ * link works minutes later) no longer decides the result. Media only:
+ * articles/threads/text-only posts stay FxTwitter's job.
+ */
+async function tryViaVxTwitter(url: string, failures: FailureKind[]): Promise<DownloaderResult | null> {
+	const id = extractTweetId(url);
+	if (!id) return null;
+	try {
+		const res = await fetch(`https://api.vxtwitter.com/i/status/${id}`, {
+			headers: { 'User-Agent': 'DownloadMediaBot/1.0 (https://github.com/dawo5d/download-media)' },
+			signal: AbortSignal.timeout(10_000),
+		});
+		if (!res.ok) {
+			failures.push(kindFromStatus(res.status));
+			return null;
+		}
+		const data: any = await res.json();
+		const media: MediaItem[] = [];
+		for (const item of data?.media_extended ?? []) {
+			if (!isUrl(item?.url)) continue;
+			const type = item.type === 'video' || item.type === 'gif' ? 'video' : 'photo';
+			media.push({ type, url: item.url });
+		}
+		if (!media.length) return null;
+		const thumb = data.media_extended?.find((m: any) => isUrl(m?.thumbnail_url))?.thumbnail_url;
+		const result: DownloaderResult = {
+			status: 'success',
+			media,
+			caption: buildCaption(data.text),
+			thumbnail: isUrl(thumb) ? thumb : undefined,
+			title: data.user_screen_name ? `@${data.user_screen_name}` : undefined,
+		};
+		if (data.possibly_sensitive) result.sensitive = true;
+		return result;
+	} catch (e) {
+		failures.push(classifyError(e));
+		log('warn', 'downloader:X', 'vxtwitter failed', { error: (e as Error).message });
+		return null;
+	}
 }
 
 // ─── btch fallbacks ───────────────────────────────────────────────────────────
@@ -334,7 +377,7 @@ async function tryViaAIO(url: string, failures: FailureKind[]): Promise<Download
 		return videos.length > 0 ? { ...result, media: [videos[0]] } : result;
 	} catch (e) {
 		failures.push(classifyError(e));
-		log('warn', 'downloader:Twitter', 'btch AIO failed', { error: (e as Error).message });
+		log('warn', 'downloader:X', 'btch AIO failed', { error: (e as Error).message });
 	}
 	return null;
 }
@@ -366,7 +409,7 @@ async function tryViaBtch(url: string, failures: FailureKind[]): Promise<Downloa
 		if (media.length) return { status: 'success', media: [media[0]], caption, thumbnail: thumb };
 	} catch (e) {
 		failures.push(classifyError(e));
-		log('warn', 'downloader:Twitter', 'btch twitter endpoint failed', { error: (e as Error).message });
+		log('warn', 'downloader:X', 'btch twitter endpoint failed', { error: (e as Error).message });
 	}
 	return null;
 }
@@ -384,9 +427,10 @@ export class TwitterProvider implements IDownloaderProvider {
 
 	/**
 	 * Fallback chain:
-	 *   1. FxTwitter API — handles articles (→ Telegraph), media, text-only tweets
-	 *   2. btch AIO endpoint
-	 *   3. btch twitter-specific endpoint
+	 *   1. FxTwitter API — handles articles (→ Telegraph), media, text-only posts
+	 *   2. VxTwitter API — independent media extractor
+	 *   3. btch AIO endpoint
+	 *   4. btch twitter-specific endpoint
 	 */
 	async download(url: string, _mode: DownloaderMode): Promise<DownloaderResult> {
 		// All three strategies swallow their errors to allow the next one to run, so the
@@ -394,10 +438,11 @@ export class TwitterProvider implements IDownloaderProvider {
 		const failures: FailureKind[] = [];
 		return (
 			(await tryViaFxTwitter(url, this.accessToken, failures)) ??
+			(await tryViaVxTwitter(url, failures)) ??
 			(await tryViaAIO(url, failures)) ??
 			(await tryViaBtch(url, failures)) ?? {
 				status: 'error',
-				error: 'No Twitter media found',
+				error: 'No media found in this X post (extractors could not read it — try again)',
 				failureKind: mostPermanent(failures),
 			}
 		);

@@ -217,7 +217,7 @@ export async function publishArticleToTelegraph(
 ): Promise<string | null> {
 	try {
 		const doc = parseArticle(article);
-		const title = doc.title || 'Twitter Article';
+		const title = doc.title || 'X Article';
 
 		// Build content: cover image first, then body blocks
 		const content: TelegraphContent = [];

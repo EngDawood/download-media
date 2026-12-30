@@ -36,7 +36,7 @@ const DEFAULT_BODY_FORMAT: BodyFormat = 'markdown';
 const SUPPORTED_PLATFORMS = [
 	'TikTok',
 	'Instagram',
-	'Twitter',
+	'X',
 	'YouTube',
 	'Facebook',
 	'Threads',

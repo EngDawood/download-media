@@ -68,7 +68,7 @@ describe('canOfferTelegraph()', () => {
 	it('offers only generic, non-file URLs', () => {
 		expect(canOfferTelegraph('https://blog.example.com/post', 'Blog')).toBe(true);
 		expect(canOfferTelegraph('https://example.com/page.html', 'Example')).toBe(true);
-		expect(canOfferTelegraph('https://x.com/u/status/123', 'Twitter')).toBe(false);
+		expect(canOfferTelegraph('https://x.com/u/status/123', 'X')).toBe(false);
 		expect(canOfferTelegraph('https://www.youtube.com/watch?v=abc', 'YouTube')).toBe(false);
 		expect(canOfferTelegraph('https://example.com/files/report.pdf', 'Example')).toBe(false);
 		expect(canOfferTelegraph('https://example.com/clip.mp4', 'Example')).toBe(false);
@@ -137,8 +137,7 @@ describe('formatting preservation', () => {
 		expect(code?.kind === 'code' ? code.text : '').toContain('console.log(x);');
 		const table = doc!.blocks.find((b) => b.kind === 'table');
 		expect(table?.kind === 'table' ? table.rows.length : 0).toBe(3);
-		const cellLink =
-			table?.kind === 'table' ? table.rows[1][1].find((s) => s.href) : undefined;
+		const cellLink = table?.kind === 'table' ? table.rows[1][1].find((s) => s.href) : undefined;
 		expect(cellLink?.href).toBe('https://docs.example.com/alpha');
 		const first = doc!.blocks.find((b) => b.kind === 'paragraph');
 		const spans = first?.kind === 'paragraph' ? first.inline : [];
