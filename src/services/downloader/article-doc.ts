@@ -18,6 +18,9 @@ export interface Inline {
 	bold?: boolean;
 	italic?: boolean;
 	href?: string;
+	code?: boolean;
+	underline?: boolean;
+	strike?: boolean;
 }
 
 export type Block =
@@ -26,7 +29,9 @@ export type Block =
 	| { kind: 'quote'; inline: Inline[] }
 	| { kind: 'listItem'; ordered: boolean; index: number; inline: Inline[] }
 	| { kind: 'image'; src: string }
-	| { kind: 'divider' };
+	| { kind: 'divider' }
+	| { kind: 'code'; text: string }
+	| { kind: 'table'; rows: Inline[][][] };
 
 export interface ArticleDoc {
 	title?: string;

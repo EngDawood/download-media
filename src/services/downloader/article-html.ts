@@ -41,6 +41,9 @@ function inlineToHtml(spans: Inline[]): string {
 			// Unsafe scheme — keep the text, drop the link rather than the content.
 			if (href) slice = `<a href="${href}" rel="noopener noreferrer" target="_blank">${slice}</a>`;
 		}
+		if (span.code) slice = `<code>${slice}</code>`;
+		if (span.underline) slice = `<u>${slice}</u>`;
+		if (span.strike) slice = `<s>${slice}</s>`;
 		if (span.italic) slice = `<em>${slice}</em>`;
 		if (span.bold) slice = `<strong>${slice}</strong>`;
 		out += slice;
@@ -65,6 +68,17 @@ function blockToHtml(block: Block): string | null {
 			return `<li>${inlineToHtml(block.inline)}</li>`;
 		case 'paragraph':
 			return `<p>${inlineToHtml(block.inline)}</p>`;
+		case 'code':
+			return `<pre><code>${escapeHtml(block.text)}</code></pre>`;
+		case 'table': {
+			const [head, ...rest] = block.rows;
+			if (!head) return null;
+			const headHtml = `<thead><tr>${head.map((c) => `<th>${inlineToHtml(c)}</th>`).join('')}</tr></thead>`;
+			const bodyHtml = rest.length
+				? `<tbody>${rest.map((row) => `<tr>${row.map((c) => `<td>${inlineToHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>`
+				: '';
+			return `<table>${headHtml}${bodyHtml}</table>`;
+		}
 	}
 }
 

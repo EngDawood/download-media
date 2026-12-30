@@ -30,6 +30,7 @@ export interface WebPageResult {
 	telegraphUrl: string;
 	title: string;
 	cover?: string;
+	previewText?: string;
 	doc: ArticleDoc;
 }
 
@@ -110,6 +111,9 @@ function parseInline(html: string, base: string): Inline[] {
 	const spans: Inline[] = [];
 	let bold = 0;
 	let italic = 0;
+	let code = 0;
+	let underline = 0;
+	let strike = 0;
 	const hrefs: (string | undefined)[] = [];
 
 	const pushText = (raw: string) => {
@@ -118,10 +122,21 @@ function parseInline(html: string, base: string): Inline[] {
 		const span: Inline = { text };
 		if (bold > 0) span.bold = true;
 		if (italic > 0) span.italic = true;
+		if (code > 0) span.code = true;
+		if (underline > 0) span.underline = true;
+		if (strike > 0) span.strike = true;
 		const href = hrefs[hrefs.length - 1];
 		if (href) span.href = href;
 		const last = spans[spans.length - 1];
-		if (last && last.bold === span.bold && last.italic === span.italic && last.href === span.href) {
+		if (
+			last &&
+			last.bold === span.bold &&
+			last.italic === span.italic &&
+			last.code === span.code &&
+			last.underline === span.underline &&
+			last.strike === span.strike &&
+			last.href === span.href
+		) {
 			last.text += text;
 		} else {
 			spans.push(span);
@@ -140,6 +155,9 @@ function parseInline(html: string, base: string): Inline[] {
 		if (tag === 'br' && !closing) pushText(' ');
 		else if (tag === 'strong' || tag === 'b') bold = Math.max(0, bold + (closing ? -1 : 1));
 		else if (tag === 'em' || tag === 'i') italic = Math.max(0, italic + (closing ? -1 : 1));
+		else if (tag === 'code' || tag === 'kbd' || tag === 'samp') code = Math.max(0, code + (closing ? -1 : 1));
+		else if (tag === 'u' || tag === 'ins') underline = Math.max(0, underline + (closing ? -1 : 1));
+		else if (tag === 's' || tag === 'del' || tag === 'strike') strike = Math.max(0, strike + (closing ? -1 : 1));
 		else if (tag === 'a') {
 			if (closing) hrefs.pop();
 			else hrefs.push(absoluteUrl(attrValue(match[3], 'href'), base));
@@ -188,7 +206,7 @@ function extractBlocks(scope: string, base: string, title: string | undefined): 
 	let listIndex = 0;
 
 	const pushTextBlock = (block: Block) => {
-		if (block.kind === 'image' || block.kind === 'divider') return;
+		if (block.kind === 'image' || block.kind === 'divider' || block.kind === 'code' || block.kind === 'table') return;
 		const text = inlineText(block.inline).trim();
 		if (!text || BOILERPLATE.test(text)) return;
 		if (block.kind === 'heading' && title && text.toLowerCase() === title.toLowerCase()) return;
@@ -207,10 +225,18 @@ function extractBlocks(scope: string, base: string, title: string | undefined): 
 		blocks.push({ kind: 'image', src });
 	};
 
-	// Block elements in document order; standalone <img>/<hr> ride along.
-	const blockRe = /<(h1|h2|h3|h4|p|li|blockquote|pre|figure)\b([^>]*)>([\s\S]*?)<\/\1\s*>|<(img|hr)\b([^>]*?)\/?>/gi;
+	// Block elements in document order; standalone <img>/<hr> and list
+	// containers ride along (containers only to know ordered vs unordered).
+	const listStack: boolean[] = [];
+	const blockRe =
+		/<(h1|h2|h3|h4|h5|h6|p|li|blockquote|pre|figure|table|dt|dd)\b([^>]*)>([\s\S]*?)<\/\1\s*>|<(img|hr)\b([^>]*?)\/?>|<(\/?)(ol|ul)\b[^>]*>/gi;
 	let match: RegExpExecArray | null;
 	while ((match = blockRe.exec(scope)) !== null && blocks.length < MAX_BLOCKS && totalChars < MAX_CONTENT_CHARS) {
+		if (match[7]) {
+			if (match[6] === '/') listStack.pop();
+			else listStack.push(match[7].toLowerCase() === 'ol');
+			continue;
+		}
 		if (match[4]) {
 			if (match[4].toLowerCase() === 'hr') blocks.push({ kind: 'divider' });
 			else pushImage(imageUrl(match[5], base));
@@ -232,18 +258,51 @@ function extractBlocks(scope: string, base: string, title: string | undefined): 
 			continue;
 		}
 
+		if (tag === 'table') {
+			const rows = [...inner.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)]
+				.slice(0, 50)
+				.map((row) =>
+					[...row[1].matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)\s*>/gi)]
+						.slice(0, 8)
+						.map((cell) => parseInline(cell[1].replace(/<img\b[^>]*?\/?>/gi, ' '), base)),
+				)
+				.filter((row) => row.some((cell) => inlineText(cell).trim()));
+			if (rows.length) {
+				totalChars += rows.flat(2).reduce((sum, span) => sum + span.text.length, 0);
+				blocks.push({ kind: 'table', rows });
+			}
+			listIndex = 0;
+			continue;
+		}
+
+		if (tag === 'pre') {
+			const text = decodeHtmlEntities(inner.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''))
+				.replace(/\n{3,}/g, '\n\n')
+				.trim();
+			if (text) {
+				totalChars += text.length;
+				blocks.push({ kind: 'code', text: text.slice(0, 8000) });
+			}
+			listIndex = 0;
+			continue;
+		}
+
 		// Images nested in a text block become their own block after it.
 		const nestedImages = [...inner.matchAll(/<img\b([^>]*?)\/?>/gi)].map((m) => imageUrl(m[1], base));
 		const inline = parseInline(inner.replace(/<img\b[^>]*?\/?>/gi, ' '), base);
 
-		if (tag === 'li') {
+		if (tag === 'li' || tag === 'dd') {
 			listIndex++;
-			pushTextBlock({ kind: 'listItem', ordered: false, index: listIndex, inline });
+			pushTextBlock({ kind: 'listItem', ordered: listStack[listStack.length - 1] ?? false, index: listIndex, inline });
 		} else {
 			listIndex = 0;
-			if (tag.startsWith('h')) {
-				pushTextBlock({ kind: 'heading', level: tag === 'h1' || tag === 'h2' ? 1 : 2, inline });
-			} else if (tag === 'blockquote' || tag === 'pre') {
+			if (tag.startsWith('h') || tag === 'dt') {
+				pushTextBlock({
+					kind: 'heading',
+					level: tag === 'h1' || tag === 'h2' || tag === 'dt' ? 1 : 2,
+					inline: tag === 'dt' ? inline.map((s) => ({ ...s, bold: true })) : inline,
+				});
+			} else if (tag === 'blockquote') {
 				pushTextBlock({ kind: 'quote', inline });
 			} else {
 				pushTextBlock({ kind: 'paragraph', inline });
@@ -282,7 +341,12 @@ export function parseWebPageHtml(html: string, pageUrl: string): ArticleDoc | nu
 
 	const scope = stripChrome(contentScope(html));
 	const blocks = extractBlocks(scope, pageUrl, title);
-	const textChars = blocks.reduce((sum, b) => sum + (b.kind === 'image' || b.kind === 'divider' ? 0 : inlineText(b.inline).length), 0);
+	const textChars = blocks.reduce((sum, b) => {
+		if (b.kind === 'image' || b.kind === 'divider') return sum;
+		if (b.kind === 'code') return sum + b.text.length;
+		if (b.kind === 'table') return sum + b.rows.flat(2).reduce((n, span) => n + span.text.length, 0);
+		return sum + inlineText(b.inline).length;
+	}, 0);
 	if (textChars < MIN_TEXT_CHARS) return null;
 
 	return { title, cover, author, previewText, blocks };
@@ -350,7 +414,10 @@ export async function createTelegraphFromUrl(
 
 		const telegraphUrl = await publishWebPageToTelegraph(doc, finalUrl.toString(), accessToken);
 		if (!telegraphUrl) return { ok: false, reason: 'publish_failed' };
-		return { ok: true, result: { telegraphUrl, title: doc.title ?? finalUrl.hostname, cover: doc.cover, doc } };
+		return {
+			ok: true,
+			result: { telegraphUrl, title: doc.title ?? finalUrl.hostname, cover: doc.cover, previewText: doc.previewText, doc },
+		};
 	} catch (e) {
 		log('warn', 'downloader:web-page', 'telegraph-from-url failed', { error: (e as Error).message });
 		return { ok: false, reason: 'fetch_failed' };

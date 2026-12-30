@@ -17,7 +17,10 @@ type TelegraphContent = (string | TelegraphNode)[];
 function inlineToTelegraph(spans: Inline[]): (string | TelegraphNode)[] {
 	return spans.map((span) => {
 		let node: string | TelegraphNode = span.text;
+		if (span.code) node = { tag: 'code', children: [node] };
 		if (span.href) node = { tag: 'a', attrs: { href: span.href }, children: [node] };
+		if (span.underline) node = { tag: 'u', children: [node] };
+		if (span.strike) node = { tag: 's', children: [node] };
 		if (span.italic) node = { tag: 'em', children: [node] };
 		if (span.bold) node = { tag: 'strong', children: [node] };
 		return node;
@@ -31,7 +34,8 @@ function inlineToTelegraph(spans: Inline[]): (string | TelegraphNode)[] {
 function blocksToTelegraph(blocks: Block[]): TelegraphContent {
 	const nodes: TelegraphContent = [];
 
-	for (const block of blocks) {
+	for (let i = 0; i < blocks.length; i++) {
+		const block = blocks[i];
 		switch (block.kind) {
 			case 'image':
 				nodes.push({ tag: 'figure', children: [{ tag: 'img', attrs: { src: block.src } }] });
@@ -45,9 +49,36 @@ function blocksToTelegraph(blocks: Block[]): TelegraphContent {
 			case 'quote':
 				nodes.push({ tag: 'blockquote', children: inlineToTelegraph(block.inline) });
 				break;
-			case 'listItem':
-				nodes.push({ tag: 'li', children: inlineToTelegraph(block.inline) });
+			case 'code':
+				nodes.push({ tag: 'pre', children: [{ tag: 'code', children: [block.text] }] });
 				break;
+			case 'table':
+				// Telegraph has no table tag: one paragraph per row, cells joined,
+				// header row bold, inline links preserved.
+				block.rows.forEach((row, rowIndex) => {
+					const children: (string | TelegraphNode)[] = [];
+					row.forEach((cell, cellIndex) => {
+						if (cellIndex > 0) children.push(' · ');
+						const spans = rowIndex === 0 ? cell.map((span) => ({ ...span, bold: true })) : cell;
+						children.push(...inlineToTelegraph(spans));
+					});
+					nodes.push({ tag: 'p', children });
+				});
+				break;
+			case 'listItem': {
+				// Group consecutive items of the same kind into one ul/ol.
+				const ordered = block.ordered;
+				const items: TelegraphNode[] = [];
+				while (i < blocks.length) {
+					const next = blocks[i];
+					if (next.kind !== 'listItem' || next.ordered !== ordered) break;
+					items.push({ tag: 'li', children: inlineToTelegraph(next.inline) });
+					i++;
+				}
+				i--;
+				nodes.push({ tag: ordered ? 'ol' : 'ul', children: items });
+				break;
+			}
 			case 'paragraph':
 				nodes.push({ tag: 'p', children: inlineToTelegraph(block.inline) });
 				break;
