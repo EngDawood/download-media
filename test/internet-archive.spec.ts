@@ -14,17 +14,29 @@ const volumeFiles = (n: number) => [
 ];
 
 describe('collectFileOptions()', () => {
-	it('offers PDF/EPUB/FULL TEXT/JSON per volume, skipping junk and encrypted formats', () => {
+	it('offers main formats first and every other file type behind the other group', () => {
 		const files = [...volumeFiles(1), ...volumeFiles(2), ...volumeFiles(10)];
 		const options = collectFileOptions('item1', files);
-		expect(options).toHaveLength(12);
-		expect([...new Set(options.map((o) => o.format))]).toEqual(['PDF', 'EPUB', 'FULL TEXT', 'JSON']);
+		expect(options).toHaveLength(27);
+		expect([...new Set(options.filter((o) => o.group === 'main').map((o) => o.format))]).toEqual([
+			'PDF',
+			'EPUB',
+			'FULL TEXT',
+			'JSON',
+		]);
+		expect([...new Set(options.filter((o) => o.group === 'other').map((o) => o.format))]).toEqual([
+			'TEXT PDF',
+			'DjVu XML',
+			'hOCR',
+			'JP2 ZIP',
+			'LCP EPUB',
+		]);
 		const pdfs = options.filter((o) => o.format === 'PDF');
 		// Natural volume order, Image Container PDF wins over Additional Text PDF.
 		expect(pdfs.map((o) => o.filename)).toEqual(['book 1.pdf', 'book 2.pdf', 'book 10.pdf']);
 		expect(pdfs[0].label).toContain('1 ·');
 		expect(pdfs[0].url).toBe('https://archive.org/download/item1/book%201.pdf');
-		expect(options.some((o) => o.filename.includes('lcp') || o.filename.includes('jp2'))).toBe(false);
+		expect(options.filter((o) => o.group === 'other')).toHaveLength(15);
 	});
 });
 
@@ -43,8 +55,8 @@ describe('InternetArchiveProvider multi-file', () => {
 		const result = await new InternetArchiveProvider().download('https://archive.org/details/item1/', 'auto');
 		expect(result.status).toBe('success');
 		expect(result.media?.[0].filename).toBe('book 1.pdf');
-		expect(result.fileOptions).toHaveLength(8);
-		expect(result.caption).toContain('8 files available');
+		expect(result.fileOptions).toHaveLength(18);
+		expect(result.caption).toContain('18 files available');
 		expect(result.altFormat).toBeUndefined();
 	});
 });

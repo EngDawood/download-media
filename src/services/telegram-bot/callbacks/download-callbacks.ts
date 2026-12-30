@@ -55,13 +55,27 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			}
 			await ctx.answerCallbackQuery();
 			const formats = [...new Set(fileOptions.map((o) => o.format))];
+			const groupOf = (format: string) => fileOptions.find((o) => o.format === format)?.group ?? 'main';
 			const keyboard = new InlineKeyboard();
-			if (action === 'files') {
+			const formatButtons = (group: 'main' | 'other') => {
+				let shown = 0;
 				formats.forEach((format, index) => {
+					if (groupOf(format) !== group) return;
 					const count = fileOptions.filter((o) => o.format === format).length;
 					keyboard.text(count > 1 ? `${format} (${count})` : format, `dl:files:${index}`);
-					if (index % 2 === 1) keyboard.row();
+					if (++shown % 2 === 0) keyboard.row();
 				});
+				if (shown % 2 === 1) keyboard.row();
+			};
+			if (action === 'files') {
+				// Main formats first (PDF/EPUB/FULL TEXT/JSON…), everything else
+				// the item carries behind one Other Files button.
+				formatButtons('main');
+				const otherCount = fileOptions.filter((o) => o.group === 'other').length;
+				if (otherCount) keyboard.text(t(locale, 'download.btn_other_files', { count: otherCount }), 'dl:files:other');
+			} else if (action === 'files:other') {
+				formatButtons('other');
+				keyboard.text(t(locale, 'download.btn_back'), 'dl:files');
 			} else {
 				const format = formats[Number(action.slice('files:'.length))];
 				fileOptions.forEach((option, index) => {
@@ -69,7 +83,7 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 					keyboard.text(`${format} · ${option.label}`, `dl:file:${index}`);
 					keyboard.row();
 				});
-				keyboard.text(t(locale, 'download.btn_back'), 'dl:files');
+				keyboard.text(t(locale, 'download.btn_back'), groupOf(format) === 'other' ? 'dl:files:other' : 'dl:files');
 			}
 			if (msgId) await bot.api.editMessageReplyMarkup(chatId, msgId, { reply_markup: keyboard }).catch(() => {});
 			return;

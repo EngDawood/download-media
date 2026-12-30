@@ -61,9 +61,35 @@ const OFFERED_FORMATS: Array<{ label: string; formats: string[]; ext: RegExp }> 
 	{ label: 'FLAC', formats: ['Flac', 'FLAC'], ext: /\.flac$/i },
 ];
 
+/**
+ * Everything else an item may carry, shown behind an Other Files button so
+ * the main picker stays short. Labels are the short names users recognise
+ * from the archive.org download page.
+ */
+const OTHER_FORMATS: Array<{ label: string; formats: string[] }> = [
+	{ label: 'TEXT PDF', formats: ['Additional Text PDF'] },
+	{ label: 'DAISY', formats: ['Daisy'] },
+	{ label: 'DjVu', formats: ['DjVu'] },
+	{ label: 'DjVu XML', formats: ['Djvu XML'] },
+	{ label: 'hOCR', formats: ['hOCR'] },
+	{ label: 'chOCR', formats: ['chOCR'] },
+	{ label: 'JP2 ZIP', formats: ['Single Page Processed JP2 ZIP', 'JP2 ZIP'] },
+	{ label: 'LCP EPUB', formats: ['LCP Encrypted EPUB'] },
+	{ label: 'OCR Search Text', formats: ['OCR Search Text'] },
+	{ label: 'OCR Page Index', formats: ['OCR Page Index'] },
+	{ label: 'Scandata', formats: ['Scandata'] },
+	{ label: 'Torrent', formats: ['Archive BitTorrent'] },
+];
+
+/** Item bookkeeping, never offered: metadata dumps and the cover tile. */
+const NEVER_OFFER = new Set(['Metadata', 'Item Tile']);
+
 /** Volume/part marker from a filename stem: `… 3_text` → '3', else the stem itself. */
 function volumeLabel(filename: string): string {
-	const stem = filename.replace(/\.[^.]+$/, '').replace(/_(djvu|text|page_numbers)$/i, '');
+	const stem = filename
+		.replace(/\.[^.]+$/, '')
+		.replace(/_(djvu|text|page_numbers|lcp|daisy|jp2|hocr|chocr|scandata|hocr_searchtext|hocr_pageindex)$/i, '')
+		.replace(/\.html$/i, '');
 	const trailing = stem.match(/(\d+)\s*$/);
 	return trailing ? trailing[1] : stem.length > 28 ? `${stem.slice(0, 27)}…` : stem;
 }
@@ -76,10 +102,13 @@ function volumeLabel(filename: string): string {
  */
 export function collectFileOptions(id: string, files: IaFile[]): FileOption[] {
 	const options: FileOption[] = [];
-	for (const { label, formats, ext } of OFFERED_FORMATS) {
+	const claimed = new Set<string>();
+
+	const collect = (label: string, formats: string[], group: 'main' | 'other', ext?: RegExp) => {
 		const byVolume = new Map<string, { file: IaFile; rank: number }>();
 		for (const file of files) {
-			if (file.private === 'true' || !file.format || !ext.test(file.name)) continue;
+			if (file.private === 'true' || !file.format || claimed.has(file.name)) continue;
+			if (ext && !ext.test(file.name)) continue;
 			const rank = formats.indexOf(file.format);
 			if (rank < 0) continue;
 			const filename = file.name.split('/').pop() ?? file.name;
@@ -87,23 +116,40 @@ export function collectFileOptions(id: string, files: IaFile[]): FileOption[] {
 			const existing = byVolume.get(volume);
 			if (!existing || rank < existing.rank) byVolume.set(volume, { file, rank });
 		}
-		const group = [...byVolume.entries()]
-			.sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
-			.map(([volume, { file }]) => {
-				const filename = file.name.split('/').pop() ?? file.name;
-				const filesize = Number(file.size) || undefined;
-				const size = formatFileSize(filesize);
-				return {
-					format: label,
-					label: size ? `${volume} · ${size}` : volume,
-					url: fileUrl(id, file.name),
-					filename,
-					filesize,
-				};
+		const sorted = [...byVolume.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+		for (const [volume, { file }] of sorted) {
+			claimed.add(file.name);
+			const filename = file.name.split('/').pop() ?? file.name;
+			const filesize = Number(file.size) || undefined;
+			const size = formatFileSize(filesize);
+			options.push({
+				format: label,
+				group,
+				label: size ? `${volume} · ${size}` : volume,
+				url: fileUrl(id, file.name),
+				filename,
+				filesize,
 			});
-		options.push(...group);
+		}
+	};
+
+	for (const { label, formats, ext } of OFFERED_FORMATS) collect(label, formats, 'main', ext);
+	for (const { label, formats } of OTHER_FORMATS) collect(label, formats, 'other');
+
+	// Catch-all: any other public file type the item carries, under its own
+	// archive.org format label, so nothing downloadable is hidden.
+	const unknownFormats = [
+		...new Set(
+			files
+				.filter((f) => f.private !== 'true' && f.format && !NEVER_OFFER.has(f.format) && !claimed.has(f.name))
+				.map((f) => f.format as string),
+		),
+	];
+	for (const format of unknownFormats) {
+		collect(format.length > 18 ? `${format.slice(0, 17)}…` : format, [format], 'other');
 	}
-	return options;
+
+	return options.slice(0, 150);
 }
 
 /**

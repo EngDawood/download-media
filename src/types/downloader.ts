@@ -44,6 +44,8 @@ export interface MediaItem {
 export interface FileOption {
 	/** Format group shown first in the picker, e.g. 'PDF', 'EPUB', 'FULL TEXT', 'JSON'. */
 	format: string;
+	/** 'main' formats show immediately; 'other' ones sit behind an Other Files button. */
+	group?: 'main' | 'other';
 	/** Button label inside the format, e.g. '1 · 33.4 MB'. */
 	label: string;
 	url: string;

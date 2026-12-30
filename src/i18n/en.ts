@@ -127,6 +127,7 @@ export const en = {
 	'download.btn_pdf': '📄 Get PDF',
 	'download.btn_epub': '📖 Get EPUB',
 	'download.btn_more_files': '📚 More Files ({count})',
+	'download.btn_other_files': '🗂 Other Files ({count})',
 	'download.btn_back': '⬅️ Back',
 	'download.btn_other_quality': '🎚 Other quality',
 	'download.btn_retry': '🔄 Retry Download',
