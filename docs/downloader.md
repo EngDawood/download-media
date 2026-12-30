@@ -27,7 +27,7 @@ try AIO (richer data, caption, gallery) → fallback to platform-specific btch e
 - **CapCut**: `og:video:url`; an empty `og:title` means a removed template (placeholder video) and counts as a miss.
 - **SnackVideo**: the page's `contentUrl` (VideoObject), else the first `video-0` player; the page also lists other videos' mp4s.
 
-Twitter is the exception: `FxTwitter API (primary) → btch AIO → btch twitter endpoint`. FxTwitter is used first because it returns full tweet text, per-video thumbnails, and properly separated `videos[]`/`photos[]` arrays. See `docs/FxEmbed-API.md`.
+X is the exception: `FxTwitter API (primary, one retry) → VxTwitter API`. btch was removed from this chain — both its endpoints answer empty for X posts. FxTwitter is used first because it returns full tweet text, per-video thumbnails, and properly separated `videos[]`/`photos[]` arrays; VxTwitter is the independent media-only fallback. See `docs/FxEmbed-API.md`.
 
 **Generic web pages:** a link that is neither a known platform post nor a
 direct file/media URL gets a "Create Telegraph Page" button on the failure

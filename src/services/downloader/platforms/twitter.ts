@@ -1,10 +1,8 @@
 import { log } from '../../../utils/logger';
 import type { IDownloaderProvider } from '../../../types/downloader-provider';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../../types/downloader';
-import { btchFetch } from '../btch-client';
 import { classifyError, kindFromStatus, mostPermanent, type FailureKind } from '../failure';
-import { tryAIO } from '../aio-parser';
-import { buildCaption, isUrl, detectMediaType, parseTwimgVariants } from '../media-helpers';
+import { buildCaption, isUrl, parseTwimgVariants } from '../media-helpers';
 import { publishArticleToTelegraph, publishThreadToTelegraph } from '../telegraph-publisher';
 import { articleToMarkdown, threadToMarkdown } from '../article-text';
 import { articleToHtml } from '../article-html';
@@ -271,10 +269,7 @@ async function tryViaFxTwitter(url: string, accessToken: string, failures: Failu
 	const id = extractTweetId(url);
 	if (!id) return null;
 
-	// FxTwitter is the only working X extractor right now — both btch
-	// fallbacks currently answer empty for X posts (verified 2026-12-29:
-	// twitter endpoint returns url:[{},{}], AIO fails its Cloudflare token).
-	// One transient FxTwitter miss therefore failed the whole download, so
+	// A transient FxTwitter miss used to fail the whole download, so
 	// retry the fetch once on a timeout/network error or a 429/5xx.
 	// 401/404 are permanent answers about the tweet and never retry.
 	for (let attempt = 0; attempt < 2; attempt++) {
@@ -308,7 +303,7 @@ async function tryViaFxTwitter(url: string, accessToken: string, failures: Failu
 
 		// Outside the fetch retry: a failure building the result (e.g.
 		// Telegraph) must not re-fetch or double-publish, but still falls
-		// through to the btch strategies like any other FxTwitter miss.
+		// through to VxTwitter like any other FxTwitter miss.
 		try {
 			const result = await tweetToResult(tweet, url, accessToken);
 			// X marks a post sensitive when its author or moderation flagged the media (adult or graphic).
@@ -367,53 +362,6 @@ async function tryViaVxTwitter(url: string, failures: FailureKind[]): Promise<Do
 	}
 }
 
-// ─── btch fallbacks ───────────────────────────────────────────────────────────
-
-async function tryViaAIO(url: string, failures: FailureKind[]): Promise<DownloaderResult | null> {
-	try {
-		const result = await tryAIO(url, 'auto', failures);
-		if (!result?.media?.length) return null;
-		const videos = result.media.filter((m) => m.type === 'video');
-		return videos.length > 0 ? { ...result, media: [videos[0]] } : result;
-	} catch (e) {
-		failures.push(classifyError(e));
-		log('warn', 'downloader:X', 'btch AIO failed', { error: (e as Error).message });
-	}
-	return null;
-}
-
-async function tryViaBtch(url: string, failures: FailureKind[]): Promise<DownloaderResult | null> {
-	try {
-		const res = await btchFetch('twitter', url);
-		const caption = buildCaption(res.title);
-		const thumb = isUrl(res.thumbnail) ? res.thumbnail : undefined;
-		const media: MediaItem[] = [];
-
-		if (Array.isArray(res.url) && res.url.length > 0) {
-			for (const item of res.url) {
-				if (typeof item === 'object' && item !== null && Object.keys(item).length > 0) {
-					const u = isUrl(item.hd) ? item.hd : isUrl(item.sd) ? item.sd : null;
-					if (u) media.push({ type: detectMediaType(u), url: u });
-				} else if (typeof item === 'string' && isUrl(item)) {
-					media.push({ type: detectMediaType(item), url: item });
-				}
-			}
-		}
-		if (!media.length && isUrl(res.url)) media.push({ type: detectMediaType(res.url), url: res.url });
-		if (!media.length && Array.isArray(res.images)) {
-			res.images
-				.filter((img: any) => isUrl(typeof img === 'string' ? img : img?.url))
-				.forEach((img: any) => media.push({ type: 'photo', url: typeof img === 'string' ? img : img.url }));
-		}
-		if (!media.length && isUrl(res.image)) media.push({ type: 'photo', url: res.image });
-		if (media.length) return { status: 'success', media: [media[0]], caption, thumbnail: thumb };
-	} catch (e) {
-		failures.push(classifyError(e));
-		log('warn', 'downloader:X', 'btch twitter endpoint failed', { error: (e as Error).message });
-	}
-	return null;
-}
-
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export class TwitterProvider implements IDownloaderProvider {
@@ -429,8 +377,9 @@ export class TwitterProvider implements IDownloaderProvider {
 	 * Fallback chain:
 	 *   1. FxTwitter API — handles articles (→ Telegraph), media, text-only posts
 	 *   2. VxTwitter API — independent media extractor
-	 *   3. btch AIO endpoint
-	 *   4. btch twitter-specific endpoint
+	 *
+	 * btch was removed from this chain: both its endpoints answer empty
+	 * for X posts (verified 2026-12-29), so they only added latency.
 	 */
 	async download(url: string, _mode: DownloaderMode): Promise<DownloaderResult> {
 		// All three strategies swallow their errors to allow the next one to run, so the
@@ -438,9 +387,7 @@ export class TwitterProvider implements IDownloaderProvider {
 		const failures: FailureKind[] = [];
 		return (
 			(await tryViaFxTwitter(url, this.accessToken, failures)) ??
-			(await tryViaVxTwitter(url, failures)) ??
-			(await tryViaAIO(url, failures)) ??
-			(await tryViaBtch(url, failures)) ?? {
+			(await tryViaVxTwitter(url, failures)) ?? {
 				status: 'error',
 				error: 'No media found in this X post (extractors could not read it — try again)',
 				failureKind: mostPermanent(failures),
