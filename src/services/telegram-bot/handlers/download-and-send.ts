@@ -398,55 +398,68 @@ export async function downloadAndSendMedia(
 				// per rung. `altQualities` (Facebook) carries neither, because resolving a rung
 				// means running the extractor again — so those rungs stay unresolved until tapped,
 				// and the button costs nothing on a download nobody picks a quality for.
-				const qualities =
-					ladder.length > 1
-						? ladder.map((v) => ({ quality: v.label, url: v.url, size: formatFileSize(v.filesize) || undefined }))
-						: result.altQualities?.map((q) => ({ quality: q.label, mode: q.mode }));
-				if (qualities?.length && options?.db) {
+				if (result.fileOptions && result.fileOptions.length > 1 && options?.db) {
+					// Multi-file item (archive.org): catalogue picker after the main file.
 					await setAdminState(options.db, options.adminId || userId, {
 						action: 'downloading_media',
-						context: {
-							downloadUrl: url,
-							downloadPlatform: platform,
-							mediaTitle: result.title,
-							qualities,
-						},
+						context: { downloadUrl: options?.originalUrl ?? url, downloadPlatform: platform, fileOptions: result.fileOptions },
 					});
-					const keyboard = new InlineKeyboard().text(t(locale, 'download.btn_other_quality'), 'dl:q');
-					await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: keyboard });
-				} else if (result.altFormat && options?.db) {
-					// Google Docs/Slides arrive as .docx/.pptx so the original stays editable;
-					// this offers the PDF for anyone who just wanted to read it. Internet Archive
-					// books arrive as PDF and offer the EPUB. Stored under the sender's own id so
-					// guests get the button too.
-					await setAdminState(options.db, options.adminId || userId, {
-						action: 'downloading_media',
-						context: { downloadUrl: url, downloadPlatform: platform, altFormat: result.altFormat },
-					});
-					const altKeyboard = new InlineKeyboard().text(
-						t(locale, result.altFormat.label === 'epub' ? 'download.btn_epub' : 'download.btn_pdf'),
-						'dl:alt',
+					const filesKeyboard = new InlineKeyboard().text(
+						t(locale, 'download.btn_more_files', { count: result.fileOptions.length }),
+						'dl:files',
 					);
-					await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: altKeyboard });
-				} else if (result.mp3Url && options?.db && (platform === 'YouTube' || platform === 'TikTok')) {
-					const mp3Keyboard = new InlineKeyboard().text(t(locale, 'download.btn_mp3'), 'dl:yt:mp3');
-					await setAdminState(options.db, options.adminId || userId, {
-						action: 'downloading_media',
-						context: { downloadUrl: url, downloadPlatform: platform, mp3Url: result.mp3Url, mediaTitle: result.title },
-					});
-					await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: mp3Keyboard });
-				} else if (mode === 'audio' && options?.db && (platform === 'YouTube' || platform === 'TikTok')) {
-					// Mirror of the MP3 offer above: after an audio download, offer the
-					// video of the same link. The generic `dl:video` callback re-runs the
-					// original URL in auto mode.
-					const videoKeyboard = new InlineKeyboard().text(t(locale, 'download.btn_video'), 'dl:video');
-					await setAdminState(options.db, options.adminId || userId, {
-						action: 'downloading_media',
-						context: { downloadUrl: url, downloadPlatform: platform, mediaTitle: result.title },
-					});
-					await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: videoKeyboard });
+					await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: filesKeyboard });
 				} else {
-					await bot.api.editMessageText(chatId, statusMessageId!, doneText);
+					const qualities =
+						ladder.length > 1
+							? ladder.map((v) => ({ quality: v.label, url: v.url, size: formatFileSize(v.filesize) || undefined }))
+							: result.altQualities?.map((q) => ({ quality: q.label, mode: q.mode }));
+					if (qualities?.length && options?.db) {
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: {
+								downloadUrl: url,
+								downloadPlatform: platform,
+								mediaTitle: result.title,
+								qualities,
+							},
+						});
+						const keyboard = new InlineKeyboard().text(t(locale, 'download.btn_other_quality'), 'dl:q');
+						await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: keyboard });
+					} else if (result.altFormat && options?.db) {
+						// Google Docs/Slides arrive as .docx/.pptx so the original stays editable;
+						// this offers the PDF for anyone who just wanted to read it. Internet Archive
+						// books arrive as PDF and offer the EPUB. Stored under the sender's own id so
+						// guests get the button too.
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: { downloadUrl: url, downloadPlatform: platform, altFormat: result.altFormat },
+						});
+						const altKeyboard = new InlineKeyboard().text(
+							t(locale, result.altFormat.label === 'epub' ? 'download.btn_epub' : 'download.btn_pdf'),
+							'dl:alt',
+						);
+						await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: altKeyboard });
+					} else if (result.mp3Url && options?.db && (platform === 'YouTube' || platform === 'TikTok')) {
+						const mp3Keyboard = new InlineKeyboard().text(t(locale, 'download.btn_mp3'), 'dl:yt:mp3');
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: { downloadUrl: url, downloadPlatform: platform, mp3Url: result.mp3Url, mediaTitle: result.title },
+						});
+						await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: mp3Keyboard });
+					} else if (mode === 'audio' && options?.db && (platform === 'YouTube' || platform === 'TikTok')) {
+						// Mirror of the MP3 offer above: after an audio download, offer the
+						// video of the same link. The generic `dl:video` callback re-runs the
+						// original URL in auto mode.
+						const videoKeyboard = new InlineKeyboard().text(t(locale, 'download.btn_video'), 'dl:video');
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: { downloadUrl: url, downloadPlatform: platform, mediaTitle: result.title },
+						});
+						await bot.api.editMessageText(chatId, statusMessageId!, doneText, { reply_markup: videoKeyboard });
+					} else {
+						await bot.api.editMessageText(chatId, statusMessageId!, doneText);
+					}
 				}
 			}
 

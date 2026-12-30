@@ -37,6 +37,8 @@ export interface AdminState {
 		downloadMode?: DownloaderMode;
 		/** Alternate rendering offered after the send (Google Docs/Slides → PDF) */
 		altFormat?: { label: string; url: string; filename: string };
+		/** Multi-file picker options (archive.org volumes/formats), stored for the dl:files buttons. */
+		fileOptions?: Array<{ format: string; group?: 'main' | 'other'; label: string; url: string; filename: string; filesize?: number }>;
 	};
 }
 
