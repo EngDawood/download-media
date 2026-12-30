@@ -32,7 +32,10 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			action.startsWith('q:') ||
 			action === 'alt' ||
 			(action === 'retry' && !isAdmin) ||
-			(action === 'telegraph' && !isAdmin);
+			(action === 'telegraph' && !isAdmin) ||
+			action === 'files' ||
+			action.startsWith('files:') ||
+			action.startsWith('file:');
 		const stateOwner = perUserAction ? userId : adminId;
 		const state = await getAdminState(db, stateOwner);
 
@@ -41,7 +44,61 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			return;
 		}
 
-		const { downloadUrl, downloadPlatform, qualities, mp3Url, mediaTitle, altFormat } = state.context;
+		const { downloadUrl, downloadPlatform, qualities, mp3Url, mediaTitle, altFormat, fileOptions } = state.context;
+
+		// Multi-file catalogue (archive.org): format → file, two taps. State
+		// stays in place so several volumes can be picked one after another.
+		if (action === 'files' || action.startsWith('files:')) {
+			if (!fileOptions?.length) {
+				await ctx.answerCallbackQuery({ text: t(locale, 'callback.session_expired') });
+				return;
+			}
+			await ctx.answerCallbackQuery();
+			const formats = [...new Set(fileOptions.map((o) => o.format))];
+			const keyboard = new InlineKeyboard();
+			if (action === 'files') {
+				formats.forEach((format, index) => {
+					const count = fileOptions.filter((o) => o.format === format).length;
+					keyboard.text(count > 1 ? `${format} (${count})` : format, `dl:files:${index}`);
+					if (index % 2 === 1) keyboard.row();
+				});
+			} else {
+				const format = formats[Number(action.slice('files:'.length))];
+				fileOptions.forEach((option, index) => {
+					if (option.format !== format) return;
+					keyboard.text(`${format} · ${option.label}`, `dl:file:${index}`);
+					keyboard.row();
+				});
+				keyboard.text(t(locale, 'download.btn_back'), 'dl:files');
+			}
+			if (msgId) await bot.api.editMessageReplyMarkup(chatId, msgId, { reply_markup: keyboard }).catch(() => {});
+			return;
+		}
+
+		if (action.startsWith('file:')) {
+			const picked = fileOptions?.[Number(action.slice('file:'.length))];
+			if (!picked) {
+				await ctx.answerCallbackQuery({ text: t(locale, 'callback.session_expired') });
+				return;
+			}
+			await ctx.answerCallbackQuery();
+			await downloadAndSendMedia(bot, chatId, picked.url, downloadPlatform || 'archive.org', 'auto', undefined, true, {
+				db,
+				adminId: isAdmin ? adminId : undefined,
+				guestMode: !isAdmin,
+				analytics: env.ANALYTICS,
+				userId,
+				mediaType: picked.format === 'MP3' || picked.format === 'FLAC' ? 'audio' : picked.format === 'MP4' ? 'video' : 'document',
+				mediaTitle: picked.filename,
+				firstName,
+				username,
+				locale,
+				originalUrl: downloadUrl,
+				telegraphToken,
+				openaiApiKey: env.OPENAI_API_KEY,
+			});
+			return;
+		}
 
 		// Alternate rendering of a document already sent (Google Docs/Slides → PDF).
 		// The stored URL is the export endpoint itself, so this sends rather than re-extracting.

@@ -125,6 +125,8 @@ export const ar: Translations = {
 	'download.btn_video': '🎬 تحميل الفيديو',
 	'download.btn_pdf': '📄 الحصول على PDF',
 	'download.btn_epub': '📖 الحصول على EPUB',
+	'download.btn_more_files': '📚 ملفات أخرى ({count})',
+	'download.btn_back': '⬅️ رجوع',
 	'download.btn_other_quality': '🎚 جودة أخرى',
 	'download.btn_retry': '🔄 إعادة محاولة التحميل',
 	'download.btn_telegraph': '📄 إنشاء صفحة Telegraph',

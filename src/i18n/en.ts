@@ -126,6 +126,8 @@ export const en = {
 	'download.btn_video': '🎬 Download Video',
 	'download.btn_pdf': '📄 Get PDF',
 	'download.btn_epub': '📖 Get EPUB',
+	'download.btn_more_files': '📚 More Files ({count})',
+	'download.btn_back': '⬅️ Back',
 	'download.btn_other_quality': '🎚 Other quality',
 	'download.btn_retry': '🔄 Retry Download',
 	'download.btn_telegraph': '📄 Create Telegraph Page',

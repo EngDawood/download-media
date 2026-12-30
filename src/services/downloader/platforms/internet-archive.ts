@@ -1,5 +1,5 @@
 import type { IDownloaderProvider } from '../../../types/downloader-provider';
-import type { DownloaderMode, DownloaderResult } from '../../../types/downloader';
+import type { DownloaderMode, DownloaderResult, FileOption } from '../../../types/downloader';
 import { classifyError, kindFromStatus } from '../failure';
 import { BROWSER_UA, formatFileSize } from '../media-helpers';
 
@@ -43,6 +43,68 @@ function pickPdf(files: IaFile[]): IaFile | undefined {
 }
 
 const pickEpub = (files: IaFile[]): IaFile | undefined => files.find((f) => f.format === 'EPUB' && f.private !== 'true');
+
+/**
+ * The formats worth offering from an item, most-needed first. A scanned book
+ * item carries ~14 files per volume (JP2 zip, hOCR, DjVu XML, scandata,
+ * torrent, encrypted LCP…); users actually want the readable/renderable
+ * ones: PDF, EPUB, the OCR full text, and the page-numbers JSON. Audio/video
+ * items get their common renditions the same way.
+ */
+const OFFERED_FORMATS: Array<{ label: string; formats: string[]; ext: RegExp }> = [
+	{ label: 'PDF', formats: PDF_FORMATS, ext: /\.pdf$/i },
+	{ label: 'EPUB', formats: ['EPUB'], ext: /\.epub$/i },
+	{ label: 'FULL TEXT', formats: ['DjVuTXT'], ext: /\.txt$/i },
+	{ label: 'JSON', formats: ['Page Numbers JSON'], ext: /\.json$/i },
+	{ label: 'MP4', formats: ['MPEG4', 'h.264', 'h.264 IA'], ext: /\.mp4$/i },
+	{ label: 'MP3', formats: ['VBR MP3', 'MP3'], ext: /\.mp3$/i },
+	{ label: 'FLAC', formats: ['Flac', 'FLAC'], ext: /\.flac$/i },
+];
+
+/** Volume/part marker from a filename stem: `… 3_text` → '3', else the stem itself. */
+function volumeLabel(filename: string): string {
+	const stem = filename.replace(/\.[^.]+$/, '').replace(/_(djvu|text|page_numbers)$/i, '');
+	const trailing = stem.match(/(\d+)\s*$/);
+	return trailing ? trailing[1] : stem.length > 28 ? `${stem.slice(0, 27)}…` : stem;
+}
+
+/**
+ * Every offered file in the item, grouped by format and naturally sorted so
+ * volume 2 comes before volume 10. One entry per (format, volume): when an
+ * item carries both an Image Container PDF and an Additional Text PDF for
+ * the same volume, the better-labelled one wins via PDF_FORMATS order.
+ */
+export function collectFileOptions(id: string, files: IaFile[]): FileOption[] {
+	const options: FileOption[] = [];
+	for (const { label, formats, ext } of OFFERED_FORMATS) {
+		const byVolume = new Map<string, { file: IaFile; rank: number }>();
+		for (const file of files) {
+			if (file.private === 'true' || !file.format || !ext.test(file.name)) continue;
+			const rank = formats.indexOf(file.format);
+			if (rank < 0) continue;
+			const filename = file.name.split('/').pop() ?? file.name;
+			const volume = volumeLabel(filename);
+			const existing = byVolume.get(volume);
+			if (!existing || rank < existing.rank) byVolume.set(volume, { file, rank });
+		}
+		const group = [...byVolume.entries()]
+			.sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+			.map(([volume, { file }]) => {
+				const filename = file.name.split('/').pop() ?? file.name;
+				const filesize = Number(file.size) || undefined;
+				const size = formatFileSize(filesize);
+				return {
+					format: label,
+					label: size ? `${volume} · ${size}` : volume,
+					url: fileUrl(id, file.name),
+					filename,
+					filesize,
+				};
+			});
+		options.push(...group);
+	}
+	return options;
+}
 
 /**
  * Internet Archive books and documents. The metadata API lists every file in an item, so the
@@ -90,14 +152,18 @@ export class InternetArchiveProvider implements IDownloaderProvider {
 
 		const pdf = pickPdf(data.files);
 		const epub = pickEpub(data.files);
-		const main = pdf ?? epub;
+		const fileOptions = collectFileOptions(id, data.files);
+		const main =
+			pdf ??
+			epub ??
+			data.files.find((f) => f.private !== 'true' && ['DjVuTXT', 'MPEG4', 'h.264', 'VBR MP3', 'MP3'].includes(f.format ?? ''));
 		if (!main) {
 			const borrowOnly = data.metadata?.['access-restricted-item'] === 'true' || data.is_dark;
 			return {
 				status: 'error',
 				error: borrowOnly
-					? 'This item is borrow-only on archive.org and has no downloadable PDF'
-					: 'No PDF or EPUB found in this archive.org item',
+					? 'This item is borrow-only on archive.org and has no downloadable files'
+					: 'No downloadable PDF, EPUB or text found in this archive.org item',
 				failureKind: borrowOnly ? 'unsupported' : 'gone',
 			};
 		}
@@ -107,13 +173,16 @@ export class InternetArchiveProvider implements IDownloaderProvider {
 		const filename = main.name.split('/').pop() ?? main.name;
 		const filesize = Number(main.size) || undefined;
 		const size = formatFileSize(filesize);
-		const alt = pdf && epub ? epub : undefined;
+		// With a picker catalogue the single alt-format button is redundant.
+		const alt = pdf && epub && fileOptions.length <= 1 ? epub : undefined;
+		const filesLine = fileOptions.length > 1 ? `\n📚 ${fileOptions.length} files available` : '';
 		return {
 			status: 'success',
 			media: [{ type: 'document', url: fileUrl(id, main.name), filename, filesize }],
 			title,
-			caption: `📄 <b>${escapeHtml(title)}</b>${size ? `\n${size}` : ''}`,
+			caption: `📄 <b>${escapeHtml(title)}</b>${size ? `\n${size}` : ''}${filesLine}`,
 			altFormat: alt && { label: 'epub', url: fileUrl(id, alt.name), filename: alt.name.split('/').pop() ?? alt.name },
+			fileOptions: fileOptions.length > 1 ? fileOptions : undefined,
 		};
 	}
 }
