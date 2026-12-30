@@ -112,3 +112,38 @@ describe('createTelegraphFromUrl()', () => {
 		expect(await createTelegraphFromUrl('http://192.168.1.1/', 'token')).toEqual({ ok: false, reason: 'fetch_failed' });
 	});
 });
+
+describe('formatting preservation', () => {
+	it('keeps tables, code blocks, ordered lists and inline formatting', () => {
+		const html = `<html><head><title>Docs</title></head><body><article>
+		<p>Intro with <code>npm run dev</code>, <u>underlined</u> and <s>struck</s> text, plus enough
+		extra words in this paragraph to pass the minimum readable length for extraction.</p>
+		<ol><li>First step</li><li>Second step</li></ol>
+		<pre><code>const x = 1;\nconsole.log(x);</code></pre>
+		<table><tr><th>Name</th><th>Link</th></tr>
+		<tr><td>Alpha</td><td><a href="/alpha">open</a></td></tr>
+		<tr><td>Beta</td><td><a href="https://example.org/beta">open</a></td></tr></table>
+		<p>${'Closing words to make the page clearly article-shaped. '.repeat(3)}</p>
+		</article></body></html>`;
+		const doc = parseWebPageHtml(html, 'https://docs.example.com/guide');
+		expect(doc).not.toBeNull();
+		const kinds = doc!.blocks.map((b) => b.kind);
+		expect(kinds).toContain('code');
+		expect(kinds).toContain('table');
+		const items = doc!.blocks.filter((b) => b.kind === 'listItem');
+		expect(items).toHaveLength(2);
+		expect(items.every((b) => b.kind === 'listItem' && b.ordered)).toBe(true);
+		const code = doc!.blocks.find((b) => b.kind === 'code');
+		expect(code?.kind === 'code' ? code.text : '').toContain('console.log(x);');
+		const table = doc!.blocks.find((b) => b.kind === 'table');
+		expect(table?.kind === 'table' ? table.rows.length : 0).toBe(3);
+		const cellLink =
+			table?.kind === 'table' ? table.rows[1][1].find((s) => s.href) : undefined;
+		expect(cellLink?.href).toBe('https://docs.example.com/alpha');
+		const first = doc!.blocks.find((b) => b.kind === 'paragraph');
+		const spans = first?.kind === 'paragraph' ? first.inline : [];
+		expect(spans.some((s) => s.code)).toBe(true);
+		expect(spans.some((s) => s.underline)).toBe(true);
+		expect(spans.some((s) => s.strike)).toBe(true);
+	});
+});

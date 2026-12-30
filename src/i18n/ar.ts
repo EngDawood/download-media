@@ -129,7 +129,9 @@ export const ar: Translations = {
 	'download.btn_retry': '🔄 إعادة محاولة التحميل',
 	'download.btn_telegraph': '📄 إنشاء صفحة Telegraph',
 	'download.telegraph_creating': '📄 جارٍ قراءة الصفحة وإنشاء صفحة Telegraph…',
+	'download.telegraph_title': '📄 <b>{title}</b>',
 	'download.telegraph_done': '📄 <b>{title}</b>\n\n🔗 <a href="{url}">اقرأ على Telegraph</a>',
+	'download.telegraph_source': '🌐 <a href="{url}">الصفحة الأصلية</a>',
 	'download.telegraph_no_content':
 		'😕 لم يتم العثور على نص مقال قابل للقراءة في تلك الصفحة — قد تحتاج JavaScript أو تسجيل دخول، فلا يمكن إنشاء صفحة Telegraph منها.',
 	'download.telegraph_failed': '❌ تعذّر إنشاء صفحة Telegraph. حاول مرة أخرى بعد قليل.',

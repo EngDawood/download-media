@@ -130,7 +130,9 @@ export const en = {
 	'download.btn_retry': '🔄 Retry Download',
 	'download.btn_telegraph': '📄 Create Telegraph Page',
 	'download.telegraph_creating': '📄 Reading the page and creating a Telegraph page…',
+	'download.telegraph_title': '📄 <b>{title}</b>',
 	'download.telegraph_done': '📄 <b>{title}</b>\n\n🔗 <a href="{url}">Read on Telegraph</a>',
+	'download.telegraph_source': '🌐 <a href="{url}">Original page</a>',
 	'download.telegraph_no_content':
 		'😕 No readable article text found on that page — it may need JavaScript or a login, so a Telegraph page cannot be created from it.',
 	'download.telegraph_failed': '❌ Could not create the Telegraph page. Please try again in a bit.',

@@ -92,22 +92,36 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 				return;
 			}
 			await clearAdminState(db, stateOwner);
-			const { telegraphUrl, title, cover } = outcome.result;
-			const doneText = t(locale, 'download.telegraph_done', { title: escapeHtml(title), url: telegraphUrl });
+			const { telegraphUrl, title, cover, previewText } = outcome.result;
+			// Formatted HTML like the thread follow-up: bold title, italic
+			// description, Telegraph link (the pinned preview), original link.
+			const doneLines = [t(locale, 'download.telegraph_title', { title: escapeHtml(title) })];
+			if (previewText) {
+				const clipped = previewText.length > 300 ? `${previewText.slice(0, 297).trimEnd()}…` : previewText;
+				doneLines.push(`<i>${escapeHtml(clipped)}</i>`);
+			}
+			doneLines.push(t(locale, 'download.telegraph_done', { title: escapeHtml(title), url: telegraphUrl }).split('\n\n')[1]);
+			doneLines.push(t(locale, 'download.telegraph_source', { url: downloadUrl }));
+			const doneText = doneLines.join('\n\n');
+			// Like X threads: cover photo first, then the Telegraph link in its
+			// own text message. Instant View only attaches to a link-preview
+			// message — a link buried in a photo caption opens as an external
+			// link instead, so the preview URL is pinned explicitly here.
 			if (cover) {
-				const sent = await bot.api.sendPhoto(chatId, cover, { caption: doneText, parse_mode: 'HTML' }).catch(() => null);
-				if (sent) {
-					if (msgId) await bot.api.deleteMessage(chatId, msgId).catch(() => {});
-					return;
-				}
-			}
-			if (msgId) {
 				await bot.api
-					.editMessageText(chatId, msgId, doneText, { parse_mode: 'HTML' })
-					.catch(() => bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {}));
-			} else {
-				await bot.api.sendMessage(chatId, doneText, { parse_mode: 'HTML' }).catch(() => {});
+					.sendPhoto(chatId, cover, {
+						caption: t(locale, 'download.telegraph_title', { title: escapeHtml(title) }),
+						parse_mode: 'HTML',
+					})
+					.catch(() => null);
 			}
+			await bot.api
+				.sendMessage(chatId, doneText, {
+					parse_mode: 'HTML',
+					link_preview_options: { url: telegraphUrl, prefer_large_media: true },
+				})
+				.catch(() => {});
+			if (msgId) await bot.api.deleteMessage(chatId, msgId).catch(() => {});
 			return;
 		}
 

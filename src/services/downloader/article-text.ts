@@ -25,7 +25,10 @@ function inlineToMarkdown(spans: Inline[]): string {
 		if (trailing) slice = slice.slice(0, slice.length - trailing.length);
 
 		if (slice) {
+			if (span.code) slice = `\`${slice}\``;
 			if (span.href) slice = `[${slice}](${span.href})`;
+			if (span.underline) slice = `<u>${slice}</u>`;
+			if (span.strike) slice = `~~${slice}~~`;
 			if (span.italic) slice = `*${slice}*`;
 			if (span.bold) slice = `**${slice}**`;
 		}
@@ -58,6 +61,19 @@ function blockToMarkdown(block: Block): RenderedBlock | null {
 		}
 		case 'paragraph':
 			return { text: inlineToMarkdown(block.inline), listItem: false };
+		case 'code':
+			return { text: '```\n' + block.text + '\n```', listItem: false };
+		case 'table': {
+			const cell = (spans: Inline[]) => inlineToMarkdown(spans).replace(/\|/g, '\\|');
+			const [head, ...rest] = block.rows;
+			if (!head) return null;
+			const lines = [
+				`| ${head.map(cell).join(' | ')} |`,
+				`| ${head.map(() => '---').join(' | ')} |`,
+				...rest.map((row) => `| ${row.map(cell).join(' | ')} |`),
+			];
+			return { text: lines.join('\n'), listItem: false };
+		}
 	}
 }
 
