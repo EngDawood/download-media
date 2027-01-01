@@ -362,15 +362,21 @@ export async function downloadAndSendMedia(
 					}
 					trackEvent(options?.analytics, { userId, platform, userType, action: 'download_success' });
 					await recordSuccess(Date.now() - downloadStartTime, totalFileSizeBytes);
-					// TikTok slideshows may carry live-photo motion clips the
-					// stills don't show; offer them behind a button.
-					const isTikTokSlideshow = platform === 'TikTok' && groupableItems.every((m) => m.type === 'document');
+					// TikTok slideshows send as photos; originals and live-photo
+					// motion clips sit behind buttons.
+					const isTikTokSlideshow = platform === 'TikTok' && groupableItems.every((m) => m.type === 'photo');
 					if (isTikTokSlideshow && options?.db) {
-						await setAdminState(options.db, options.adminId || userId, {
+						await setAdminState(options.db, userId, {
 							action: 'downloading_media',
-							context: { downloadUrl: options?.originalUrl ?? url, downloadPlatform: platform },
+							context: {
+								downloadUrl: options?.originalUrl ?? url,
+								downloadPlatform: platform,
+								slideshowFiles: groupableItems.map((m) => ({ url: m.url, filename: m.filename ?? 'image.jpeg' })),
+							},
 						});
-						const liveKeyboard = new InlineKeyboard().text(t(locale, 'download.btn_live_photos'), 'dl:live');
+						const liveKeyboard = new InlineKeyboard()
+							.text(t(locale, 'download.btn_full_resolution'), 'dl:full')
+							.text(t(locale, 'download.btn_live_photos'), 'dl:live');
 						await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }), {
 							reply_markup: liveKeyboard,
 						});

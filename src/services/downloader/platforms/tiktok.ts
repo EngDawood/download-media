@@ -1,7 +1,7 @@
 import type { IDownloaderProvider } from '../../../types/downloader-provider';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../../types/downloader';
 import { btchFetch } from '../btch-client';
-import { fetchTikwm, tryTikwm, slideshowDocuments } from '../tikwm-client';
+import { fetchTikwm, tryTikwm, slideshowPhotos } from '../tikwm-client';
 import { tryTiktokDirect } from '../tiktok-direct';
 import { buildCaption, isUrl, decodeTiktokDirectUrl, detectMediaType } from '../media-helpers';
 import { cobaltFetchMany } from '../cobalt-client';
@@ -44,7 +44,7 @@ export class TikTokProvider implements IDownloaderProvider {
 			const photoUrls = items.filter((item) => isUrl(item.url) && item.pickerType === 'photo').map((item) => item.url);
 			const media: MediaItem[] =
 				mode !== 'audio' && photoUrls.length === items.length
-					? slideshowDocuments(photoUrls)
+					? slideshowPhotos(photoUrls)
 					: items
 							.filter((item) => isUrl(item.url))
 							.map((item) => ({
@@ -63,7 +63,7 @@ export class TikTokProvider implements IDownloaderProvider {
 				const caption = buildCaption(data.title);
 				const thumbnail = data.cover || data.origin_cover;
 				if (Array.isArray(data.images) && data.images.length > 0) {
-					const photos = slideshowDocuments(
+					const photos = slideshowPhotos(
 						data.images.map((img: any) => (typeof img === 'string' ? img : img?.url)).filter((u: any) => isUrl(u)),
 					);
 					if (photos.length) return { status: 'success', media: photos, caption, thumbnail };

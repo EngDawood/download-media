@@ -124,6 +124,7 @@ export const en = {
 	'download.downgraded': "⚠️ {best} was {size} — over Telegram's 50MB limit, so {picked} was sent instead.",
 	'download.btn_mp3': '🎵 Extract Audio',
 	'download.btn_live_photos': '🎞 Live Photos',
+	'download.btn_full_resolution': '📁 Full Resolution',
 	'download.live_none': 'No live photos in this post.',
 	'download.btn_video': '🎬 Download Video',
 	'download.btn_pdf': '📄 Get PDF',

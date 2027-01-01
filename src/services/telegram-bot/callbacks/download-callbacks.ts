@@ -38,7 +38,8 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			action === 'files' ||
 			action.startsWith('files:') ||
 			action.startsWith('file:') ||
-			action === 'live';
+			action === 'live' ||
+			action === 'full';
 		const stateOwner = perUserAction ? userId : adminId;
 		const state = await getAdminState(db, stateOwner);
 
@@ -47,16 +48,41 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			return;
 		}
 
-		const { downloadUrl, downloadPlatform, qualities, mp3Url, mediaTitle, altFormat, fileOptions } = state.context;
+		const { downloadUrl, downloadPlatform, qualities, mp3Url, mediaTitle, altFormat, fileOptions, slideshowFiles } = state.context;
+
+		// Full-resolution originals for a TikTok slideshow sent as photos:
+		// the stills as documents, plus live-photo clips when the post has any.
+		if (action === 'full') {
+			await ctx.answerCallbackQuery();
+			const files = slideshowFiles ?? [];
+			for (let i = 0; i < files.length; i += 10) {
+				const chunk = files.slice(i, i + 10);
+				if (chunk.length === 1) {
+					await sendMediaToChannel(bot, chatId, { type: 'document', url: chunk[0].url, filename: chunk[0].filename, caption: '' });
+				} else {
+					await sendMediaToChannel(bot, chatId, {
+						type: 'mediagroup',
+						caption: '',
+						media: chunk.map((f) => ({ type: 'document' as const, media: f.url, filename: f.filename, caption: '', parse_mode: 'HTML' })),
+					});
+				}
+			}
+			const clips = await fetchLivePhotoClips(downloadUrl);
+			for (const clip of clips) {
+				await sendMediaToChannel(bot, chatId, { type: 'video', url: clip.url, filename: clip.filename, caption: '' });
+			}
+			return;
+		}
 
 		// Live-photo motion clips for a TikTok slideshow already sent as stills.
 		if (action === 'live') {
-			await ctx.answerCallbackQuery();
 			const clips = await fetchLivePhotoClips(downloadUrl);
 			if (!clips.length) {
-				await bot.api.sendMessage(chatId, t(locale, 'download.live_none'));
+				// Silent: a toast only, no chat message.
+				await ctx.answerCallbackQuery({ text: t(locale, 'download.live_none') });
 				return;
 			}
+			await ctx.answerCallbackQuery();
 			for (let i = 0; i < clips.length; i += 10) {
 				const chunk = clips.slice(i, i + 10);
 				if (chunk.length === 1) {

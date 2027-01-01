@@ -57,13 +57,13 @@ describe('tikwm client', () => {
 		expect(result?.media).toEqual([{ type: 'audio', url: 'https://v16.tiktokcdn-us.com/music.mp3' }]);
 	});
 
-	it('returns slideshow original files instead of a video', async () => {
+	it('returns slideshow photos instead of a video', async () => {
 		stubTikwm({
 			...okBody,
 			data: { ...okBody.data, images: ['https://p16.tiktokcdn-us.com/1.jpg', 'https://p16.tiktokcdn-us.com/2.jpg'] },
 		});
 		const result = await tryTikwm('https://vt.tiktok.com/abc/', 'auto');
-		expect(result?.media?.map((m) => m.type)).toEqual(['document', 'document']);
+		expect(result?.media?.map((m) => m.type)).toEqual(['photo', 'photo']);
 	});
 
 	it('retries once after a rate-limit reply, then succeeds', async () => {

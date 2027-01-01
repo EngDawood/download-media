@@ -1,7 +1,7 @@
 import { log } from '../../utils/logger';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../types/downloader';
 import { BROWSER_UA, buildCaption, isUrl } from './media-helpers';
-import { slideshowDocuments } from './tikwm-client';
+import { slideshowPhotos } from './tikwm-client';
 
 const PAGE_TIMEOUT_MS = 10_000;
 const MEDIA_TIMEOUT_MS = 25_000;
@@ -87,7 +87,7 @@ export async function tryTiktokDirect(url: string, mode: DownloaderMode): Promis
 	const cover = item.video?.cover ?? item.video?.originCover;
 	const thumbnail = isUrl(cover) ? cover : undefined;
 
-	const photos = slideshowDocuments((item.imagePost?.images ?? []).map((img) => img.imageURL?.urlList?.[0]).filter(isUrl));
+	const photos = slideshowPhotos((item.imagePost?.images ?? []).map((img) => img.imageURL?.urlList?.[0]).filter(isUrl));
 	if (photos.length) return { status: 'success', media: photos, caption, thumbnail };
 
 	const music = item.music?.playUrl;
