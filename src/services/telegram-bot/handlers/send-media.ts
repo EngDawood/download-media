@@ -369,7 +369,7 @@ async function sendMediaGroupMessage(bot: Bot, chatId: number, message: Telegram
 
 	const resolvedMedia = await Promise.all(
 		message.media.map(async (item) => {
-			const ext = item.type === 'video' ? 'mp4' : 'jpg';
+			const ext = item.type === 'video' ? 'mp4' : (item.filename?.split('.').pop() ?? 'jpg');
 			// Always try URL first; if Telegram rejects it, fall back to download+upload
 			let source: string | InputFile = item.media;
 			try {
@@ -379,12 +379,16 @@ async function sendMediaGroupMessage(bot: Bot, chatId: number, message: Telegram
 				source = await downloadAsInputFile(item.media, `media.${ext}`);
 			}
 			const opts = { caption: item.caption, parse_mode: item.parse_mode as 'HTML' | undefined };
-			return item.type === 'video' ? InputMediaBuilder.video(source, opts) : InputMediaBuilder.photo(source, opts);
+			if (item.type === 'video') return InputMediaBuilder.video(source, opts);
+			if (item.type === 'document') return InputMediaBuilder.document(source, opts);
+			return InputMediaBuilder.photo(source, opts);
 		}),
 	);
 
 	try {
-		await bot.api.sendMediaGroup(chatId, resolvedMedia, {
+		// Albums are homogeneous by construction (documents alone, or photo/video);
+		// Telegram's types cannot express that, hence the cast.
+		await bot.api.sendMediaGroup(chatId, resolvedMedia as never, {
 			disable_notification: disableNotification,
 		});
 	} catch (err) {
@@ -392,13 +396,15 @@ async function sendMediaGroupMessage(bot: Bot, chatId: number, message: Telegram
 		// Re-resolve all items as uploaded files and retry
 		const uploadedMedia = await Promise.all(
 			message.media.slice(0, 10).map(async (item) => {
-				const ext = item.type === 'video' ? 'mp4' : 'jpg';
-				const file = await downloadAsInputFile(item.media, `media.${ext}`);
+				const ext = item.type === 'video' ? 'mp4' : (item.filename?.split('.').pop() ?? 'jpg');
+				const file = await downloadAsInputFile(item.media, item.filename ?? `media.${ext}`);
 				const opts = { caption: item.caption, parse_mode: item.parse_mode as 'HTML' | undefined };
-				return item.type === 'video' ? InputMediaBuilder.video(file, opts) : InputMediaBuilder.photo(file, opts);
+				if (item.type === 'video') return InputMediaBuilder.video(file, opts);
+				if (item.type === 'document') return InputMediaBuilder.document(file, opts);
+				return InputMediaBuilder.photo(file, opts);
 			}),
 		);
-		await bot.api.sendMediaGroup(chatId, uploadedMedia, {
+		await bot.api.sendMediaGroup(chatId, uploadedMedia as never, {
 			disable_notification: disableNotification,
 		});
 	}

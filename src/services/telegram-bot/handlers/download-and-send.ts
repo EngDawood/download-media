@@ -339,17 +339,21 @@ export async function downloadAndSendMedia(
 			}
 
 			if (result.media.length > 1) {
-				const groupableItems = result.media.filter((m) => m.type === 'photo' || m.type === 'video');
+				const groupableItems = result.media.filter((m) => m.type === 'photo' || m.type === 'video' || m.type === 'document');
 
 				if (groupableItems.length > 1) {
-					for (let i = 0; i < groupableItems.length; i += 4) {
-						const chunk = groupableItems.slice(i, i + 4);
+					// Original-file albums (TikTok slideshows) pack 10 per group;
+					// photo/video albums keep the smaller 4-up layout.
+					const chunkSize = groupableItems.every((m) => m.type === 'document') ? 10 : 4;
+					for (let i = 0; i < groupableItems.length; i += chunkSize) {
+						const chunk = groupableItems.slice(i, i + chunkSize);
 						const msg: TelegramMediaMessage = {
 							type: 'mediagroup',
 							caption: caption,
 							media: chunk.map((item, index) => ({
-								type: item.type as 'photo' | 'video',
+								type: item.type as 'photo' | 'video' | 'document',
 								media: item.url,
+								filename: item.filename,
 								caption: i === 0 && index === 0 ? caption : '',
 								parse_mode: 'HTML',
 							})),
@@ -358,7 +362,21 @@ export async function downloadAndSendMedia(
 					}
 					trackEvent(options?.analytics, { userId, platform, userType, action: 'download_success' });
 					await recordSuccess(Date.now() - downloadStartTime, totalFileSizeBytes);
-					await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }));
+					// TikTok slideshows may carry live-photo motion clips the
+					// stills don't show; offer them behind a button.
+					const isTikTokSlideshow = platform === 'TikTok' && groupableItems.every((m) => m.type === 'document');
+					if (isTikTokSlideshow && options?.db) {
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: { downloadUrl: options?.originalUrl ?? url, downloadPlatform: platform },
+						});
+						const liveKeyboard = new InlineKeyboard().text(t(locale, 'download.btn_live_photos'), 'dl:live');
+						await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }), {
+							reply_markup: liveKeyboard,
+						});
+					} else {
+						await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }));
+					}
 				} else {
 					for (const item of result.media.slice(0, 10)) {
 						const msg: TelegramMediaMessage = {

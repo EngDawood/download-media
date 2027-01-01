@@ -30,11 +30,36 @@ describe('TikTokProvider cobalt fallback', () => {
 		});
 		const result = await new TikTokProvider().download(POST_URL, 'auto');
 		expect(result.status).toBe('success');
+		// Slideshow images are original files (documents), not recompressed photos.
 		expect(result.media).toEqual([
-			{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg' },
-			{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/b.jpeg' },
+			{ type: 'document', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg', filename: 'a.jpeg' },
+			{ type: 'document', url: 'https://p16-common-sign.tiktokcdn.com/b.jpeg', filename: 'b.jpeg' },
 		]);
 		expect(calls[0]).toBe('tikwm');
 		expect(calls).toContain('cobalt');
+	});
+});
+
+describe('fetchLivePhotoClips', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('returns only the live (video) slides from the cobalt picker', async () => {
+		vi.stubGlobal('fetch', async () =>
+			Response.json({
+				status: 'picker',
+				picker: [
+					{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg' },
+					{ type: 'video', url: 'https://v16.tiktokcdn.com/live1.mp4' },
+					{ type: 'video', url: 'https://v16.tiktokcdn.com/live2.mp4' },
+				],
+			}),
+		);
+		const { fetchLivePhotoClips } = await import('../src/services/downloader/platforms/tiktok');
+		expect(await fetchLivePhotoClips(POST_URL)).toEqual([
+			{ type: 'video', url: 'https://v16.tiktokcdn.com/live1.mp4', filename: 'live-photo-1.mp4' },
+			{ type: 'video', url: 'https://v16.tiktokcdn.com/live2.mp4', filename: 'live-photo-2.mp4' },
+		]);
 	});
 });
