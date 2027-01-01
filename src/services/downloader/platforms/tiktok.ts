@@ -3,7 +3,9 @@ import type { DownloaderMode, DownloaderResult, MediaItem } from '../../../types
 import { btchFetch } from '../btch-client';
 import { fetchTikwm, tryTikwm } from '../tikwm-client';
 import { tryTiktokDirect } from '../tiktok-direct';
-import { buildCaption, isUrl, decodeTiktokDirectUrl } from '../media-helpers';
+import { buildCaption, isUrl, decodeTiktokDirectUrl, detectMediaType } from '../media-helpers';
+import { cobaltFetchMany } from '../cobalt-client';
+import { log } from '../../../utils/logger';
 
 export class TikTokProvider implements IDownloaderProvider {
 	readonly platforms = ['tiktok.com'];
@@ -15,6 +17,29 @@ export class TikTokProvider implements IDownloaderProvider {
 		// btch's TikTok endpoints time out or answer empty, so read the post page before them.
 		const direct = await tryTiktokDirect(url, mode);
 		if (direct) return direct;
+
+		// cobalt serves TikTok photo slideshows as a picker of every image
+		// (verified 2027-01-01 on a 34-image post tikwm/btch both missed
+		// from the Worker). Ahead of btch, behind tikwm/direct.
+		try {
+			const items = await cobaltFetchMany(url, mode === 'audio' ? { downloadMode: 'audio', audioFormat: 'mp3' } : {}, 15_000);
+			const media: MediaItem[] = items
+				.filter((item) => isUrl(item.url))
+				.map((item) => ({
+					type:
+						mode === 'audio'
+							? ('audio' as const)
+							: item.pickerType === 'photo'
+								? ('photo' as const)
+								: item.pickerType === 'video'
+									? ('video' as const)
+									: detectMediaType(item.url),
+					url: item.url,
+				}));
+			if (media.length) return { status: 'success', media, caption: '' };
+		} catch (e) {
+			log('warn', 'downloader:TikTok', 'cobalt failed', { error: (e as Error).message });
+		}
 
 		try {
 			const res = await btchFetch('tiktok', url);

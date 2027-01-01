@@ -1,6 +1,6 @@
 import { log } from '../../utils/logger';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../types/downloader';
-import { buildCaption, isUrl } from './media-helpers';
+import { buildCaption, isUrl, BROWSER_UA } from './media-helpers';
 
 const TIKWM_ENDPOINT = 'https://www.tikwm.com/api/';
 
@@ -31,7 +31,14 @@ interface TikwmResponse {
 async function requestTikwm(url: string, timeoutMs: number): Promise<TikwmResponse> {
 	const res = await fetch(TIKWM_ENDPOINT, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		// Workers fetch sends no User-Agent by default and tikwm's WAF
+		// rejects UA-less requests from the Worker while answering fine
+		// from a browser UA (same failure cobalt's pool had, 2026-11-15).
+		headers: {
+			'Content-Type': 'application/x-www-form-urlencoded',
+			'User-Agent': BROWSER_UA,
+			Referer: 'https://www.tikwm.com/',
+		},
 		body: new URLSearchParams({ url, hd: '1' }),
 		signal: AbortSignal.timeout(timeoutMs),
 	});
