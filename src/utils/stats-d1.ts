@@ -6,7 +6,7 @@ const KNOWN_PLATFORMS = [
 	'YouTube',
 	'Instagram',
 	'TikTok',
-	'Twitter',
+	'X',
 	'Facebook',
 	'Threads',
 	'SoundCloud',
@@ -16,6 +16,8 @@ const KNOWN_PLATFORMS = [
 ] as const;
 
 const PLATFORM_BY_LOWER = new Map(KNOWN_PLATFORMS.map((p) => [p.toLowerCase(), p as string]));
+// Legacy rows recorded before the platform was renamed Twitter → X.
+PLATFORM_BY_LOWER.set('twitter', 'X');
 
 /** Canonical casing for a platform name; unsupported/legacy hostnames collapse into "Other". */
 export function canonicalPlatform(platform: string): string {

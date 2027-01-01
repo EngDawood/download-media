@@ -18,8 +18,7 @@ const TWEET_OK = {
 
 /**
  * Stub fetch, answering FxTwitter from a queue of responders (one per attempt)
- * and btch with its current real-world X answers: AIO errors, the twitter
- * endpoint returns empty url objects. Records hosts touched, in order.
+ * and VxTwitter with no media. Records hosts touched, in order.
  */
 const stubFetch = (fxResponders: Array<() => Response>) => {
 	const calls: string[] = [];
@@ -31,9 +30,8 @@ const stubFetch = (fxResponders: Array<() => Response>) => {
 			fxAttempt++;
 			return responder();
 		}
-		calls.push('btch');
-		if (input.includes('/api/downloader/aio')) return Response.json({ error: 'Failed to obtain Cloudflare token' });
-		return Response.json({ status: true, title: '', url: [{}, {}], creator: '@prm2.0' });
+		calls.push('vxtwitter');
+		return Response.json({ text: '', media_extended: [] });
 	});
 	return calls;
 };
@@ -49,7 +47,7 @@ describe('detectMediaUrl() — X/Twitter normalization', () => {
 			'https://fixupx.com/crystal_dsgn/status/2137573535669243945',
 			'https://fxtwitter.com/crystal_dsgn/status/2137573535669243945',
 		]) {
-			expect(detectMediaUrl(link)).toEqual({ url: POST_URL, platform: 'Twitter' });
+			expect(detectMediaUrl(link)).toEqual({ url: POST_URL, platform: 'X' });
 		}
 	});
 });
@@ -59,7 +57,7 @@ describe('TwitterProvider FxTwitter retry', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('retries once after a 503 and serves the video without touching btch', async () => {
+	it('retries once after a 503 and serves the video without touching VxTwitter', async () => {
 		const calls = stubFetch([() => new Response('busy', { status: 503 }), () => Response.json(TWEET_OK)]);
 		const result = await new TwitterProvider('token').download(POST_URL, 'auto');
 		expect(result.status).toBe('success');
@@ -87,12 +85,43 @@ describe('TwitterProvider FxTwitter retry', () => {
 		expect(calls).toEqual(['fxtwitter']);
 	});
 
-	it('falls through to btch only after both FxTwitter attempts fail', async () => {
+	it('falls through to VxTwitter only after both FxTwitter attempts fail', async () => {
 		const calls = stubFetch([() => new Response('busy', { status: 503 })]);
 		const result = await new TwitterProvider('token').download(POST_URL, 'auto');
 		expect(result.status).toBe('error');
-		expect(result.error).toBe('No Twitter media found');
+		expect(result.error).toContain('No media found in this X post');
 		expect(calls.filter((c) => c === 'fxtwitter')).toHaveLength(2);
-		expect(calls).toContain('btch');
+		expect(calls).toEqual(['fxtwitter', 'fxtwitter', 'vxtwitter']);
+	});
+});
+
+describe('TwitterProvider VxTwitter fallback', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('serves media from VxTwitter when FxTwitter is down', async () => {
+		const calls: string[] = [];
+		vi.stubGlobal('fetch', async (input: string) => {
+			if (input.includes('api.fxtwitter.com')) {
+				calls.push('fxtwitter');
+				return new Response('busy', { status: 503 });
+			}
+			if (input.includes('api.vxtwitter.com')) {
+				calls.push('vxtwitter');
+				return Response.json({
+					text: 'صباح الخير',
+					user_screen_name: 'lvr_108',
+					possibly_sensitive: false,
+					media_extended: [{ type: 'video', url: VIDEO_URL, thumbnail_url: 'https://pbs.twimg.com/thumb.jpg' }],
+				});
+			}
+			calls.push('other');
+			return Response.json({});
+		});
+		const result = await new TwitterProvider('token').download(POST_URL, 'auto');
+		expect(result.status).toBe('success');
+		expect(result.media?.[0]).toEqual({ type: 'video', url: VIDEO_URL });
+		expect(calls).toEqual(['fxtwitter', 'fxtwitter', 'vxtwitter']);
 	});
 });

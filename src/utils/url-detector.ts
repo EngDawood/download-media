@@ -219,10 +219,12 @@ function normalizeGitHub(url: string): string {
 function normalizeTwitter(url: string): string {
 	try {
 		const u = new URL(url);
-		// Normalize x.com → twitter.com for consistent btch API handling
-		// Keep only the path (strips UTM and other tracking params)
-		const host = u.hostname.replace('x.com', 'twitter.com').replace(/^www\./, '');
-		return `https://${host}${u.pathname}`;
+		// Canonical host is x.com: twitter.com, www/mobile variants and the
+		// embed proxies (fixupx/fxtwitter) all normalize to it. Extraction
+		// uses only the post id, so the host never affects the download —
+		// but error messages print this URL, and it should be the real one.
+		// Keep only the path (strips ?s=19 and other tracking params).
+		return `https://x.com${u.pathname}`;
 	} catch {
 		/* fall through */
 	}
@@ -243,7 +245,7 @@ function normalizeUrl(url: string, platform: string): string {
 			return normalizeTikTok(url);
 		case 'Facebook':
 			return normalizeFacebook(url);
-		case 'Twitter':
+		case 'X':
 			return normalizeTwitter(url);
 		case 'GitHub':
 			return normalizeGitHub(url);
@@ -268,7 +270,7 @@ const KNOWN_PLATFORMS = new Set([
 	'Instagram',
 	'TikTok',
 	'Douyin',
-	'Twitter',
+	'X',
 	'Facebook',
 	'Threads',
 	'SoundCloud',
@@ -331,10 +333,10 @@ const PLATFORM_PATTERNS: Array<{ platform: string; pattern: RegExp }> = [
 		platform: 'Douyin',
 		pattern: /https?:\/\/(?:(?:www|m|v|qishui)\.)?douyin\.com\/\S+|https?:\/\/(?:www\.)?iesdouyin\.com\/\S+/i,
 	},
-	// Twitter / X
+	// X (twitter.com and the fixupx/fxtwitter embed proxies included)
 	{
-		platform: 'Twitter',
-		pattern: /https?:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/\S+\/status\/\S+/i,
+		platform: 'X',
+		pattern: /https?:\/\/(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com|fixupx\.com|fxtwitter\.com)\/\S+\/status\/\S+/i,
 	},
 	// Facebook: www / m / web subdomains; share/r, share/v, watch, reel, /videos/; fb.watch
 	{
