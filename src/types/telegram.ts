@@ -55,8 +55,9 @@ export interface TelegramMediaMessage {
 	title?: string;
 	caption: string;
 	media?: Array<{
-		type: 'photo' | 'video';
+		type: 'photo' | 'video' | 'document';
 		media: string;
+		filename?: string;
 		caption?: string;
 		parse_mode?: string;
 	}>;

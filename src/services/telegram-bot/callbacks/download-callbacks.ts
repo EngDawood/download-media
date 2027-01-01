@@ -3,6 +3,8 @@ import type { Bot } from 'grammy';
 import { getAdminState, clearAdminState } from '../storage/admin-state';
 import { downloadAndSendMedia } from '../handlers/download-and-send';
 import { createTelegraphFromUrl } from '../../downloader/web-page';
+import { fetchLivePhotoClips } from '../../downloader/platforms/tiktok';
+import { sendMediaToChannel } from '../handlers/send-media';
 import { canOfferTelegraph, isBlockedDomain } from '../../../utils/url-detector';
 import { t, getLocale } from '../../../i18n';
 
@@ -35,7 +37,8 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 			(action === 'telegraph' && !isAdmin) ||
 			action === 'files' ||
 			action.startsWith('files:') ||
-			action.startsWith('file:');
+			action.startsWith('file:') ||
+			action === 'live';
 		const stateOwner = perUserAction ? userId : adminId;
 		const state = await getAdminState(db, stateOwner);
 
@@ -45,6 +48,35 @@ export function registerDownloadCallbacks(bot: Bot, env: Env, db: D1Database): v
 		}
 
 		const { downloadUrl, downloadPlatform, qualities, mp3Url, mediaTitle, altFormat, fileOptions } = state.context;
+
+		// Live-photo motion clips for a TikTok slideshow already sent as stills.
+		if (action === 'live') {
+			await ctx.answerCallbackQuery();
+			const clips = await fetchLivePhotoClips(downloadUrl);
+			if (!clips.length) {
+				await bot.api.sendMessage(chatId, t(locale, 'download.live_none'));
+				return;
+			}
+			for (let i = 0; i < clips.length; i += 10) {
+				const chunk = clips.slice(i, i + 10);
+				if (chunk.length === 1) {
+					await sendMediaToChannel(bot, chatId, { type: 'video', url: chunk[0].url, filename: chunk[0].filename, caption: '' });
+				} else {
+					await sendMediaToChannel(bot, chatId, {
+						type: 'mediagroup',
+						caption: '',
+						media: chunk.map((clip) => ({
+							type: 'video' as const,
+							media: clip.url,
+							filename: clip.filename,
+							caption: '',
+							parse_mode: 'HTML',
+						})),
+					});
+				}
+			}
+			return;
+		}
 
 		// Multi-file catalogue (archive.org): format → file, two taps. State
 		// stays in place so several volumes can be picked one after another.
