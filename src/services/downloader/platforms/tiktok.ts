@@ -7,6 +7,24 @@ import { buildCaption, isUrl, decodeTiktokDirectUrl, detectMediaType } from '../
 import { cobaltFetchMany } from '../cobalt-client';
 import { log } from '../../../utils/logger';
 
+/**
+ * Motion clips attached to live-photo slides in a slideshow. cobalt marks
+ * live slides as picker videos while stills come back as photos, so the
+ * video items are exactly the live-photo clips. Empty when the post has
+ * no live photos (or cobalt cannot read it).
+ */
+export async function fetchLivePhotoClips(url: string): Promise<MediaItem[]> {
+	try {
+		const items = await cobaltFetchMany(url, {}, 15_000);
+		return items
+			.filter((item) => item.pickerType === 'video' && isUrl(item.url))
+			.map((item, index) => ({ type: 'video' as const, url: item.url, filename: `live-photo-${index + 1}.mp4` }));
+	} catch (e) {
+		log('warn', 'downloader:TikTok', 'live photo fetch failed', { error: (e as Error).message });
+		return [];
+	}
+}
+
 export class TikTokProvider implements IDownloaderProvider {
 	readonly platforms = ['tiktok.com'];
 

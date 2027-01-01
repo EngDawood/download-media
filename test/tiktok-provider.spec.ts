@@ -39,3 +39,27 @@ describe('TikTokProvider cobalt fallback', () => {
 		expect(calls).toContain('cobalt');
 	});
 });
+
+describe('fetchLivePhotoClips', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('returns only the live (video) slides from the cobalt picker', async () => {
+		vi.stubGlobal('fetch', async () =>
+			Response.json({
+				status: 'picker',
+				picker: [
+					{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg' },
+					{ type: 'video', url: 'https://v16.tiktokcdn.com/live1.mp4' },
+					{ type: 'video', url: 'https://v16.tiktokcdn.com/live2.mp4' },
+				],
+			}),
+		);
+		const { fetchLivePhotoClips } = await import('../src/services/downloader/platforms/tiktok');
+		expect(await fetchLivePhotoClips(POST_URL)).toEqual([
+			{ type: 'video', url: 'https://v16.tiktokcdn.com/live1.mp4', filename: 'live-photo-1.mp4' },
+			{ type: 'video', url: 'https://v16.tiktokcdn.com/live2.mp4', filename: 'live-photo-2.mp4' },
+		]);
+	});
+});

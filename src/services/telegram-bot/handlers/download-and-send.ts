@@ -362,7 +362,21 @@ export async function downloadAndSendMedia(
 					}
 					trackEvent(options?.analytics, { userId, platform, userType, action: 'download_success' });
 					await recordSuccess(Date.now() - downloadStartTime, totalFileSizeBytes);
-					await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }));
+					// TikTok slideshows may carry live-photo motion clips the
+					// stills don't show; offer them behind a button.
+					const isTikTokSlideshow = platform === 'TikTok' && groupableItems.every((m) => m.type === 'document');
+					if (isTikTokSlideshow && options?.db) {
+						await setAdminState(options.db, options.adminId || userId, {
+							action: 'downloading_media',
+							context: { downloadUrl: options?.originalUrl ?? url, downloadPlatform: platform },
+						});
+						const liveKeyboard = new InlineKeyboard().text(t(locale, 'download.btn_live_photos'), 'dl:live');
+						await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }), {
+							reply_markup: liveKeyboard,
+						});
+					} else {
+						await bot.api.editMessageText(chatId, statusMessageId!, t(locale, 'download.sent_album', { count: groupableItems.length }));
+					}
 				} else {
 					for (const item of result.media.slice(0, 10)) {
 						const msg: TelegramMediaMessage = {

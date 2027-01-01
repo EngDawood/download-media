@@ -9,7 +9,7 @@ export const en = {
 		'• TikTok — Video/Audio picker (slideshows auto-download)\n' +
 		'• Facebook — HD/SD picker when available\n' +
 		'• Instagram — Auto-download\n' +
-		'• X — Auto-download\n' +
+		'• X / Twitter — Auto-download\n' +
 		'• Threads — Auto-download\n' +
 		'• SoundCloud — Audio\n' +
 		'• Spotify — Audio\n' +
@@ -34,7 +34,7 @@ export const en = {
 	'start.guest.body':
 		'<b>Media Download Bot</b>\n\n' +
 		"Send a URL from any supported platform and I'll download the media for you.\n\n" +
-		'<b>Supported:</b> TikTok, Instagram, X, YouTube, Facebook, Threads, SoundCloud, Spotify, Pinterest, GitHub, MediaFire, CapCut, SnackVideo, Internet Archive, Sci-Hub (papers by DOI), SharePoint / OneDrive\n',
+		'<b>Supported:</b> TikTok, Instagram, X/Twitter, YouTube, Facebook, Threads, SoundCloud, Spotify, Pinterest, GitHub, MediaFire, CapCut, SnackVideo, Internet Archive, Sci-Hub (papers by DOI), SharePoint / OneDrive\n',
 	'start.guest.channel_line': '\n⚡ <b>{freeUses} free downloads</b> — then join {channel} to keep going.\n',
 	'start.guest.help_hint': '\n/help — More info',
 
@@ -123,6 +123,8 @@ export const en = {
 	'download.btn_browser': '🌐 Open in Browser',
 	'download.downgraded': "⚠️ {best} was {size} — over Telegram's 50MB limit, so {picked} was sent instead.",
 	'download.btn_mp3': '🎵 Extract Audio',
+	'download.btn_live_photos': '🎞 Live Photos',
+	'download.live_none': 'No live photos in this post.',
 	'download.btn_video': '🎬 Download Video',
 	'download.btn_pdf': '📄 Get PDF',
 	'download.btn_epub': '📖 Get EPUB',

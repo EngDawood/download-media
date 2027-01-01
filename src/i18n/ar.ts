@@ -11,7 +11,7 @@ export const ar: Translations = {
 		'• TikTok — اختيار فيديو/صوت (الصور تُحمّل تلقائياً)\n' +
 		'• Facebook — اختيار HD/SD عند توفر جودات متعددة\n' +
 		'• Instagram — تحميل تلقائي\n' +
-		'• X — تحميل تلقائي\n' +
+		'• X / Twitter — تحميل تلقائي\n' +
 		'• Threads — تحميل تلقائي\n' +
 		'• SoundCloud — صوت\n' +
 		'• Spotify — صوت\n' +
@@ -36,7 +36,7 @@ export const ar: Translations = {
 	'start.guest.body':
 		'<b>بوت تحميل الوسائط</b>\n\n' +
 		'أرسل رابط من أي منصة مدعومة وسأحمّل الوسائط لك.\n\n' +
-		'<b>المدعومة:</b> TikTok, Instagram, X, YouTube, Facebook, Threads, SoundCloud, Spotify, Pinterest, GitHub, MediaFire, CapCut, SnackVideo, Internet Archive, Sci-Hub (أبحاث عبر DOI), SharePoint / OneDrive\n',
+		'<b>المدعومة:</b> TikTok, Instagram, X/Twitter, YouTube, Facebook, Threads, SoundCloud, Spotify, Pinterest, GitHub, MediaFire, CapCut, SnackVideo, Internet Archive, Sci-Hub (أبحاث عبر DOI), SharePoint / OneDrive\n',
 	'start.guest.channel_line': '\n⚡ <b>{freeUses} تحميلات مجانية</b> — ثم انضم إلى {channel} للمتابعة.\n',
 	'start.guest.help_hint': '\n/help — مزيد من المعلومات',
 
@@ -122,6 +122,8 @@ export const ar: Translations = {
 	'download.btn_browser': '🌐 فتح في المتصفح',
 	'download.downgraded': '⚠️ حجم {best} كان {size} — أكبر من حد تيليجرام (50 ميجابايت)، لذلك تم إرسال {picked} بدلاً منها.',
 	'download.btn_mp3': '🎵 استخراج الصوت',
+	'download.btn_live_photos': '🎞 الصور الحية',
+	'download.live_none': 'لا توجد صور حية في هذا المنشور.',
 	'download.btn_video': '🎬 تحميل الفيديو',
 	'download.btn_pdf': '📄 الحصول على PDF',
 	'download.btn_epub': '📖 الحصول على EPUB',
