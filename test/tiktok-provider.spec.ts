@@ -30,10 +30,10 @@ describe('TikTokProvider cobalt fallback', () => {
 		});
 		const result = await new TikTokProvider().download(POST_URL, 'auto');
 		expect(result.status).toBe('success');
-		// Slideshow images are original files (documents), not recompressed photos.
+		// Slideshow images send as photos, keeping the original filename for Full Resolution.
 		expect(result.media).toEqual([
-			{ type: 'document', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg', filename: 'a.jpeg' },
-			{ type: 'document', url: 'https://p16-common-sign.tiktokcdn.com/b.jpeg', filename: 'b.jpeg' },
+			{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/a.jpeg', filename: 'a.jpeg' },
+			{ type: 'photo', url: 'https://p16-common-sign.tiktokcdn.com/b.jpeg', filename: 'b.jpeg' },
 		]);
 		expect(calls[0]).toBe('tikwm');
 		expect(calls).toContain('cobalt');

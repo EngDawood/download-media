@@ -23,11 +23,11 @@ export interface TikwmData {
 }
 
 /**
- * Slideshow images as original files: type 'document' so Telegram keeps the
- * exact source bytes/format instead of recompressing them as photos, with
- * the CDN filename (hash + real extension) preserved.
+ * Slideshow images as photos (the default send), each keeping its CDN
+ * filename (hash + real extension) so the Full Resolution button can
+ * re-send the exact original file as a document.
  */
-export function slideshowDocuments(urls: string[]): MediaItem[] {
+export function slideshowPhotos(urls: string[]): MediaItem[] {
 	return urls.map((url, index) => {
 		let filename = `image-${index + 1}.jpeg`;
 		try {
@@ -37,7 +37,7 @@ export function slideshowDocuments(urls: string[]): MediaItem[] {
 		} catch {
 			/* keep the generated name */
 		}
-		return { type: 'document' as const, url, filename };
+		return { type: 'photo' as const, url, filename };
 	});
 }
 
@@ -97,7 +97,7 @@ export async function tryTikwm(url: string, mode: DownloaderMode): Promise<Downl
 	const caption = buildCaption(data.title);
 	const thumbnail = isUrl(data.cover) ? data.cover : isUrl(data.origin_cover) ? data.origin_cover : undefined;
 
-	const photos = slideshowDocuments((data.images ?? []).filter(isUrl));
+	const photos = slideshowPhotos((data.images ?? []).filter(isUrl));
 	if (photos.length) return { status: 'success', media: photos, caption, thumbnail };
 
 	if (mode === 'audio' && isUrl(data.music)) {

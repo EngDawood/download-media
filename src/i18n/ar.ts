@@ -123,6 +123,7 @@ export const ar: Translations = {
 	'download.downgraded': '⚠️ حجم {best} كان {size} — أكبر من حد تيليجرام (50 ميجابايت)، لذلك تم إرسال {picked} بدلاً منها.',
 	'download.btn_mp3': '🎵 استخراج الصوت',
 	'download.btn_live_photos': '🎞 الصور الحية',
+	'download.btn_full_resolution': '📁 الدقة الكاملة',
 	'download.live_none': 'لا توجد صور حية في هذا المنشور.',
 	'download.btn_video': '🎬 تحميل الفيديو',
 	'download.btn_pdf': '📄 الحصول على PDF',
