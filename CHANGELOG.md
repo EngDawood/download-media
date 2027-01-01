@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.2.0](https://github.com/EngDawood/download-media/compare/download-media-bot-v1.1.0...download-media-bot-v1.2.0) (2027-01-01)
+
+
+### Features
+
+* add original Instagram caption from the post page's og:description ([9ba9bd8](https://github.com/EngDawood/download-media/commit/9ba9bd8930afdb32153342881b0a1395825b1676))
+* add original Instagram caption from the post page's og:description ([0f0e6ba](https://github.com/EngDawood/download-media/commit/0f0e6ba4a5ea618f04ab870d226155568d000180))
+* **archive.org:** multi-file items with format/volume download picker ([bfe6156](https://github.com/EngDawood/download-media/commit/bfe6156d881f182b866e6997ea6e0f7a0a24f6d5))
+* **archive.org:** multi-file items with format/volume download picker ([5154da7](https://github.com/EngDawood/download-media/commit/5154da73b653ab3b90ace743fbcaef07ba0ddef5))
+* **archive.org:** offer every other file type behind Other Files ([80afe3b](https://github.com/EngDawood/download-media/commit/80afe3bedaa03657dffee6537839b9e93ff02d02))
+* **bot:** preserve page formatting/links in Telegraph + formatted result message ([9dae254](https://github.com/EngDawood/download-media/commit/9dae254bfe6bddeee7dadece71e5fd4ebc597d21))
+* **bot:** Telegraph page button for generic web links after a failed download ([12706c9](https://github.com/EngDawood/download-media/commit/12706c9428a7ebb6f974e4fc5796cf199f63358a))
+* **bot:** Telegraph page button for generic web links after a failed download ([e16aa49](https://github.com/EngDawood/download-media/commit/e16aa49b831cff5bbea39b2cbc665f5912d5596f))
+* daily usage summary cron + Download Video offer after audio ([6e38611](https://github.com/EngDawood/download-media/commit/6e386110883e75281793f3b2b330d31182f776a4))
+* daily usage summary cron + Download Video offer after audio ([c4a4643](https://github.com/EngDawood/download-media/commit/c4a4643acad4bdd5734e353e9581abd8958e59c3))
+* **downloader:** add SharePoint / OneDrive download provider ([3c01dcb](https://github.com/EngDawood/download-media/commit/3c01dcb1ba3ffebd764fa0ed38ea75ef2f751ee8))
+* **downloader:** add SharePoint / OneDrive download provider ([116433d](https://github.com/EngDawood/download-media/commit/116433dfceabd279b7f91f6c6977bcb05dd348b6))
+* forward dl.engdawood.com to the dawod Worker through a proxy Worker ([d72588a](https://github.com/EngDawood/download-media/commit/d72588a58e3d6256cc48c1083c953527598f4bdc))
+* per-user preferred download type (/mode, video / mp3) ([7b8ca04](https://github.com/EngDawood/download-media/commit/7b8ca04c59c1f610b4baf976efb87a66d6a4365d))
+* per-user preferred download type (video / mp3) ([c4f2e9a](https://github.com/EngDawood/download-media/commit/c4f2e9aa148b90077b882b8f6c789fb2b701011b))
+* **tiktok:** original slideshow files + Live Photos button ([9d764bb](https://github.com/EngDawood/download-media/commit/9d764bbcbb1b7180315ab06c1241f803b1e791f2))
+* **tiktok:** original slideshow files + Live Photos button ([d279679](https://github.com/EngDawood/download-media/commit/d279679ca27e6aae2450ec7d0224413eeda9beff))
+* **tiktok:** photos by default, Full Resolution button, silent live-none ([62d4e68](https://github.com/EngDawood/download-media/commit/62d4e6839d7bb2e0eaa928a97b8cb9937cd24dd0))
+* **tiktok:** photos by default, Full Resolution button, silent live-none ([2920a68](https://github.com/EngDawood/download-media/commit/2920a68f779fefe6cd0934ae2a68b36a85da944e))
+
+
+### Bug Fixes
+
+* **bot:** send Telegraph link as preview message so Instant View attaches ([5d8b7fe](https://github.com/EngDawood/download-media/commit/5d8b7fe51d416a6081f3b24ee22dcc9395f6e01a))
+* **bot:** send Telegraph link as preview message so Instant View attaches ([25db71a](https://github.com/EngDawood/download-media/commit/25db71af969d3e325856ec09a2279b1753e3726e))
+* guest Retry replayed the admin's last link ([d2ab570](https://github.com/EngDawood/download-media/commit/d2ab570d7ff1b78837fdc91e3eb9e70fa7199a80))
+* **proxy:** drop the incoming Host header before forwarding ([ff981ca](https://github.com/EngDawood/download-media/commit/ff981ca69a5e9f8e4e574d0d2ba4ba4c1d37d098))
+* **tiktok:** cobalt fallback for slideshows, browser UA for tikwm ([f2463c3](https://github.com/EngDawood/download-media/commit/f2463c345a156c2224de7592d9641e73f5b1dfe4))
+* **tiktok:** cobalt fallback for slideshows, browser UA for tikwm ([20d2443](https://github.com/EngDawood/download-media/commit/20d244399224b9685854987178d13f4929e85fae))
+* treat extracted media links as media + browser UA for cobalt ([c527f43](https://github.com/EngDawood/download-media/commit/c527f43bc62ed7a0e340edd6716d86266fa4db66))
+* treat extracted media links as media + browser UA for cobalt ([c5e7cff](https://github.com/EngDawood/download-media/commit/c5e7cff415e22f6ae6a4462d10a44553545cd8fa))
+* **twitter:** normalize to x.com, accept fixupx links, retry FxTwitter once ([cc4b5d9](https://github.com/EngDawood/download-media/commit/cc4b5d9f252459219cfde70a06c7117eccd674a6))
+* **twitter:** normalize to x.com, accept fixupx links, retry FxTwitter once ([d8221f6](https://github.com/EngDawood/download-media/commit/d8221f681df22656a51bd0cac3231ee3f48fcd32))
+* **webhook:** fail closed when the webhook secret is unset ([91269b4](https://github.com/EngDawood/download-media/commit/91269b47bf62166a8626de7c223ca796d49d050e))
+* **webhook:** fail closed when the webhook secret is unset ([11c2240](https://github.com/EngDawood/download-media/commit/11c22402cf9ffbb2908f45886f41ae1ae1e43b44))
+* **x:** restore x.com normalization, rename Twitter to X, add VxTwitter fallback ([e0c0cd7](https://github.com/EngDawood/download-media/commit/e0c0cd794c03d325cd69fb4f2b360b4cf38908cb))
+* **x:** restore x.com normalization, rename Twitter to X, VxTwitter fallback, remove btch ([c87ab18](https://github.com/EngDawood/download-media/commit/c87ab189fb1f37ce6c9a089274b18040ea0486e2))
+
 ## [1.1.0](https://github.com/EngDawood/download-media/compare/download-media-bot-v1.0.0...download-media-bot-v1.1.0) (2026-11-13)
 
 
