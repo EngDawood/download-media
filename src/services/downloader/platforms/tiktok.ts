@@ -1,7 +1,7 @@
 import type { IDownloaderProvider } from '../../../types/downloader-provider';
 import type { DownloaderMode, DownloaderResult, MediaItem } from '../../../types/downloader';
 import { btchFetch } from '../btch-client';
-import { fetchTikwm, tryTikwm } from '../tikwm-client';
+import { fetchTikwm, tryTikwm, slideshowDocuments } from '../tikwm-client';
 import { tryTiktokDirect } from '../tiktok-direct';
 import { buildCaption, isUrl, decodeTiktokDirectUrl, detectMediaType } from '../media-helpers';
 import { cobaltFetchMany } from '../cobalt-client';
@@ -23,19 +23,16 @@ export class TikTokProvider implements IDownloaderProvider {
 		// from the Worker). Ahead of btch, behind tikwm/direct.
 		try {
 			const items = await cobaltFetchMany(url, mode === 'audio' ? { downloadMode: 'audio', audioFormat: 'mp3' } : {}, 15_000);
-			const media: MediaItem[] = items
-				.filter((item) => isUrl(item.url))
-				.map((item) => ({
-					type:
-						mode === 'audio'
-							? ('audio' as const)
-							: item.pickerType === 'photo'
-								? ('photo' as const)
-								: item.pickerType === 'video'
-									? ('video' as const)
-									: detectMediaType(item.url),
-					url: item.url,
-				}));
+			const photoUrls = items.filter((item) => isUrl(item.url) && item.pickerType === 'photo').map((item) => item.url);
+			const media: MediaItem[] =
+				mode !== 'audio' && photoUrls.length === items.length
+					? slideshowDocuments(photoUrls)
+					: items
+							.filter((item) => isUrl(item.url))
+							.map((item) => ({
+								type: mode === 'audio' ? ('audio' as const) : item.pickerType === 'video' ? ('video' as const) : detectMediaType(item.url),
+								url: item.url,
+							}));
 			if (media.length) return { status: 'success', media, caption: '' };
 		} catch (e) {
 			log('warn', 'downloader:TikTok', 'cobalt failed', { error: (e as Error).message });
@@ -48,9 +45,9 @@ export class TikTokProvider implements IDownloaderProvider {
 				const caption = buildCaption(data.title);
 				const thumbnail = data.cover || data.origin_cover;
 				if (Array.isArray(data.images) && data.images.length > 0) {
-					const photos: MediaItem[] = data.images
-						.filter((img: any) => isUrl(typeof img === 'string' ? img : img?.url))
-						.map((img: any) => ({ type: 'photo' as const, url: typeof img === 'string' ? img : img.url }));
+					const photos = slideshowDocuments(
+						data.images.map((img: any) => (typeof img === 'string' ? img : img?.url)).filter((u: any) => isUrl(u)),
+					);
 					if (photos.length) return { status: 'success', media: photos, caption, thumbnail };
 				}
 				if (mode === 'audio' && isUrl(data.music))

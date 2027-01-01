@@ -339,17 +339,21 @@ export async function downloadAndSendMedia(
 			}
 
 			if (result.media.length > 1) {
-				const groupableItems = result.media.filter((m) => m.type === 'photo' || m.type === 'video');
+				const groupableItems = result.media.filter((m) => m.type === 'photo' || m.type === 'video' || m.type === 'document');
 
 				if (groupableItems.length > 1) {
-					for (let i = 0; i < groupableItems.length; i += 4) {
-						const chunk = groupableItems.slice(i, i + 4);
+					// Original-file albums (TikTok slideshows) pack 10 per group;
+					// photo/video albums keep the smaller 4-up layout.
+					const chunkSize = groupableItems.every((m) => m.type === 'document') ? 10 : 4;
+					for (let i = 0; i < groupableItems.length; i += chunkSize) {
+						const chunk = groupableItems.slice(i, i + chunkSize);
 						const msg: TelegramMediaMessage = {
 							type: 'mediagroup',
 							caption: caption,
 							media: chunk.map((item, index) => ({
-								type: item.type as 'photo' | 'video',
+								type: item.type as 'photo' | 'video' | 'document',
 								media: item.url,
+								filename: item.filename,
 								caption: i === 0 && index === 0 ? caption : '',
 								parse_mode: 'HTML',
 							})),

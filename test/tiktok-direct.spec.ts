@@ -58,8 +58,8 @@ describe('tiktok direct', () => {
 		stubTiktok({ imagePost: { images: [{ imageURL: { urlList: ['https://p/1.jpg'] } }, { imageURL: { urlList: ['https://p/2.jpg'] } }] } });
 		const result = await tryTiktokDirect('https://www.tiktok.com/@u/video/1', 'auto');
 		expect(result?.media).toEqual([
-			{ type: 'photo', url: 'https://p/1.jpg' },
-			{ type: 'photo', url: 'https://p/2.jpg' },
+			{ type: 'document', url: 'https://p/1.jpg', filename: '1.jpg' },
+			{ type: 'document', url: 'https://p/2.jpg', filename: '2.jpg' },
 		]);
 	});
 
